@@ -16,7 +16,9 @@ type RoomAction =
   | 'leave'
   | 'start'
   | 'heartbeat'
-  | 'move';
+  | 'move'
+  | 'rematch-request'
+  | 'rematch-accept';
 
 const actionNames = new Set<RoomAction>([
   'create',
@@ -25,6 +27,8 @@ const actionNames = new Set<RoomAction>([
   'start',
   'heartbeat',
   'move',
+  'rematch-request',
+  'rematch-accept',
 ]);
 
 function response(body: unknown, status = 200): Response {
@@ -69,6 +73,9 @@ function actionErrorStatus(code: string): number {
       return 409;
     case 'NOT_YOUR_TURN':
     case 'CELL_OCCUPIED':
+    case 'REMATCH_NOT_AVAILABLE':
+    case 'REMATCH_NOT_REQUESTED':
+    case 'REMATCH_OWN_REQUEST':
       return 409;
     case 'HOST_ONLY':
     case 'NOT_A_MEMBER':
@@ -223,6 +230,19 @@ Deno.serve(async (request: Request) => {
       };
       break;
     }
+    case 'rematch-request':
+    case 'rematch-accept': {
+      const matchId = stringValue(body, 'matchId') ?? '';
+      if (!isUuid(matchId)) {
+        return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
+      }
+      rpcName =
+        action === 'rematch-request'
+          ? 'request_match_rematch'
+          : 'accept_match_rematch';
+      parameters = { p_match_id: matchId, p_player_id: playerId };
+      break;
+    }
     case 'leave':
     case 'start':
     case 'heartbeat': {
@@ -281,6 +301,10 @@ Deno.serve(async (request: Request) => {
       INVALID_CELL: 'Choose an empty square on the board.',
       INVALID_VERSION: 'The game state is invalid. Refresh the board.',
       INVALID_MATCH: 'That game is not available.',
+      REMATCH_NOT_AVAILABLE:
+        'A rematch is not available right now. Ask your buddy to join a new room.',
+      REMATCH_NOT_REQUESTED: 'Your buddy has not asked for a rematch yet.',
+      REMATCH_OWN_REQUEST: 'Wait for your buddy to accept your rematch request.',
     };
 
     return errorResponse(

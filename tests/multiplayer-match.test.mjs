@@ -66,3 +66,40 @@ test('multiplayer page uses server state versions and supports terminal states',
   assert.match(matchPage, /ABANDONED/);
   assert.match(matchPage, /final result/i);
 });
+
+test('rematch requests and accepts use trusted room-operations actions', () => {
+  assert.match(matchService, /rematch-request/);
+  assert.match(matchService, /rematch-accept/);
+  assert.match(matchService, /requestMatchRematch/);
+  assert.match(matchService, /acceptMatchRematch/);
+});
+
+test('rematch UI requires two-party consent before starting', () => {
+  assert.match(matchPage, /requested-by-me/);
+  assert.match(matchPage, /requested-by-opponent/);
+  assert.match(matchPage, /Accept Rematch/);
+  assert.match(matchPage, /Waiting for Buddy/);
+  assert.match(matchPage, /handleRequestRematch/);
+  assert.match(matchPage, /handleAcceptRematch/);
+});
+
+test('rematch realtime events are handled and reset state for new matches', () => {
+  assert.match(matchPage, /rematch_requested/);
+  assert.match(matchPage, /setRematch\(\{ kind: 'idle' \}\)/);
+});
+
+test('rematch backend migration preserves old matches and uses transient consent', () => {
+  const migration = readFileSync(
+    new URL(
+      '../supabase/migrations/20261202130828_rematch_flow.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(migration, /match_rematch_requests/);
+  assert.match(migration, /REMATCH_NOT_REQUESTED/);
+  assert.match(migration, /REMATCH_OWN_REQUEST/);
+  assert.match(migration, /security definer/i);
+  assert.match(migration, /revoke all on function public\.request_match_rematch/i);
+  assert.match(migration, /revoke all on function public\.accept_match_rematch/i);
+});

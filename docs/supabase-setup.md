@@ -42,6 +42,8 @@ Email and phone providers remain disabled. Do not add OAuth, email, phone, CAPTC
 | `20261202124034` | `trusted_room_operations` | Adds service-role-only room create/join/leave/start/heartbeat operations with 30-minute expiry. |
 | `20261202124351` | `room_host_recovery` | Adds heartbeat-based stale-host recovery after 45 seconds. |
 | `20261202124508` | `room_concurrency_hardening` | Serializes per-player membership decisions and prevents non-member leave data exposure. |
+| `20261202125807` | `trusted_match_gameplay` | Adds trusted match creation, authoritative move validation, state versions, results, and abandonment. |
+| `20261202130828` | `rematch_flow` | Adds two-party same-room rematch requests and immutable prior match results. |
 
 The migration source files are in `supabase/migrations/`.
 
@@ -73,6 +75,8 @@ The live transaction test created three temporary users and two rooms, then veri
 Result: **15/15 checks passed**. The entire test transaction was rolled back. No test users, rooms, matches, or results remain.
 
 Live trusted-room verification also passed for anonymous user creation, room creation, normalized code joining, duplicate joins, full and in-progress rejection, membership-scoped reads, private Realtime broadcasts, host-only start, host migration, last-member expiry, concurrent create idempotency, heartbeat activity, and non-member leave denial. Test identities, rooms, and memberships were removed after verification.
+
+Live gameplay verification passed 15/15 checks for match creation, Realtime moves, turn/participant/cell rejection, stale-version recovery, win/draw persistence, and participant-only result reads. Live rematch verification passed 14/14 checks for two-party consent, self-accept rejection, idempotent rematch creation, winner-based X/O rotation, draw behavior, immutable prior results, and Realtime rematch events. All temporary gameplay and rematch data was removed.
 
 ## Local verification
 

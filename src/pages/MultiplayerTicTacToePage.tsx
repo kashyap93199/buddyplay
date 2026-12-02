@@ -5,10 +5,12 @@ import { Button } from '../components/Button';
 import { LoadingState } from '../components/LoadingState';
 import { usePlayer } from '../features/player/usePlayer';
 import {
+  acceptMatchRematch,
   loadMatch,
   loadMatchResults,
   makeMatchMove,
   MatchOperationError,
+  requestMatchRematch,
   type Match,
   type MatchResult,
 } from '../features/matches/index';
@@ -21,7 +23,14 @@ type RealtimeMatchEvent = {
   type?: string;
   roomId?: string;
   matchId?: string;
+  playerId?: string;
 };
+
+type RematchState =
+  | { kind: 'idle' }
+  | { kind: 'requested-by-me' }
+  | { kind: 'requested-by-opponent' }
+  | { kind: 'starting' };
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 
@@ -62,6 +71,7 @@ export function MultiplayerTicTacToePage() {
     useState<ConnectionState>('connecting');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
+  const [rematch, setRematch] = useState<RematchState>({ kind: 'idle' });
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -166,7 +176,19 @@ export function MultiplayerTicTacToePage() {
             event.type === 'game_ended' ||
             event.type === 'player_left')
         ) {
+          if (event.type === 'game_started') {
+            setRematch({ kind: 'idle' });
+          }
           scheduleMatchRefresh();
+        } else if (
+          event.type === 'rematch_requested' &&
+          event.matchId === match?.id
+        ) {
+          setRematch(
+            event.playerId === player.id
+              ? { kind: 'requested-by-me' }
+              : { kind: 'requested-by-opponent' },
+          );
         }
       })
       .on('presence', { event: 'sync' }, () => undefined);
@@ -199,7 +221,7 @@ export function MultiplayerTicTacToePage() {
       void channel.untrack();
       void supabase.removeChannel(channel);
     };
-  }, [player, resolveMatch, roomId]);
+  }, [match?.id, player, resolveMatch, roomId]);
 
   useEffect(() => {
     if (!match || match.status !== 'COMPLETED') {
@@ -272,6 +294,51 @@ export function MultiplayerTicTacToePage() {
       }
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleRequestRematch() {
+    if (!match) return;
+    setError(null);
+    setMessage(null);
+    setRematch({ kind: 'starting' });
+
+    try {
+      const result = await requestMatchRematch(match.id);
+      setRematch(
+        result.requestedBy === player?.id
+          ? { kind: 'requested-by-me' }
+          : { kind: 'requested-by-opponent' },
+      );
+      setMessage('Rematch request sent. Waiting for your buddy.');
+    } catch (cause) {
+      setRematch({ kind: 'idle' });
+      setError(
+        cause instanceof MatchOperationError
+          ? cause.message
+          : 'We could not request a rematch. Please try again.',
+      );
+    }
+  }
+
+  async function handleAcceptRematch() {
+    if (!match) return;
+    setError(null);
+    setMessage(null);
+    setRematch({ kind: 'starting' });
+
+    try {
+      const result = await acceptMatchRematch(match.id);
+      setMatch(result.match);
+      setRematch({ kind: 'idle' });
+      setMessage('Rematch started. Good luck!');
+    } catch (cause) {
+      setRematch({ kind: 'requested-by-opponent' });
+      setError(
+        cause instanceof MatchOperationError
+          ? cause.message
+          : 'We could not start the rematch. Please try again.',
+      );
     }
   }
 
@@ -528,17 +595,69 @@ export function MultiplayerTicTacToePage() {
                 Score: {myResult.score}–{opponentResult.score}
               </p>
             ) : null}
-            <p className="mt-3 text-xs text-slate-500">
-              Create a new room to play another round with your buddy.
-            </p>
+            {rematch.kind === 'requested-by-opponent' ? (
+              <p className="mt-3 text-sm font-semibold text-indigo-700">
+                Your buddy wants a rematch!
+              </p>
+            ) : rematch.kind === 'requested-by-me' ? (
+              <p className="mt-3 text-sm text-slate-500">
+                Rematch requested. Waiting for your buddy to accept.
+              </p>
+            ) : rematch.kind === 'starting' ? (
+              <p className="mt-3 text-sm text-slate-500">
+                Setting up the rematch…
+              </p>
+            ) : (
+              <p className="mt-3 text-xs text-slate-500">
+                Ask your buddy for a rematch, or start a new room.
+              </p>
+            )}
           </section>
         ) : null}
 
         <div className="mt-6 space-y-3">
+          {isComplete ? (
+            rematch.kind === 'requested-by-opponent' ? (
+              <Button
+                type="button"
+                isLoading={false}
+                onClick={() => void handleAcceptRematch()}
+                className="w-full"
+              >
+                Accept Rematch
+              </Button>
+            ) : rematch.kind === 'requested-by-me' ? (
+              <Button type="button" disabled className="w-full">
+                Waiting for Buddy…
+              </Button>
+            ) : rematch.kind === 'starting' ? (
+              <Button
+                type="button"
+                isLoading
+                loadingLabel="Setting up…"
+                className="w-full"
+              >
+                Rematch
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void handleRequestRematch()}
+                className="w-full"
+              >
+                Rematch
+              </Button>
+            )
+          ) : null}
+
           {isComplete || isAbandoned ? (
             <Link
               to="/rooms"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-indigo-700"
+              className={`inline-flex min-h-11 w-full items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors duration-150 ${
+                isComplete
+                  ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  : 'bg-indigo-600 text-white hover:bg-indigo-700'
+              }`}
             >
               Play again with a new room
             </Link>

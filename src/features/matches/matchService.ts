@@ -225,3 +225,93 @@ export async function makeMatchMove(
     0,
   );
 }
+
+export type RematchRequestResult = {
+  rematchRequested: boolean;
+  requestedBy: string;
+  nextPlayerXId: string;
+};
+
+export type RematchAcceptResult = {
+  match: Match;
+  alreadyStarted: boolean;
+};
+
+type RematchResponse = {
+  ok?: boolean;
+  code?: string;
+  message?: string;
+  match?: unknown;
+  rematchRequested?: boolean;
+  requestedBy?: string;
+  nextPlayerXId?: string;
+  alreadyStarted?: boolean;
+};
+
+async function performRematchOperation(
+  action: 'rematch-request' | 'rematch-accept',
+  matchId: string,
+): Promise<RematchResponse> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.functions.invoke<RematchResponse>(
+    'room-operations',
+    { body: { action, matchId } },
+  );
+
+  if (!error && data?.ok === true) return data;
+
+  if (error?.context instanceof Response) {
+    const payload = await errorPayload(error.context);
+    throw new MatchOperationError(
+      payload.code ?? 'ROOM_OPERATION_FAILED',
+      payload.message ?? 'We could not set up a rematch. Please try again.',
+      error.context.status,
+      parseMatch(payload.match),
+    );
+  }
+
+  throw new MatchOperationError(
+    'NETWORK_ERROR',
+    'We could not reach the game. Check your connection and try again.',
+    0,
+  );
+}
+
+export async function requestMatchRematch(
+  matchId: string,
+): Promise<RematchRequestResult> {
+  const result = await performRematchOperation('rematch-request', matchId);
+  if (
+    result.rematchRequested !== true ||
+    typeof result.requestedBy !== 'string' ||
+    typeof result.nextPlayerXId !== 'string'
+  ) {
+    throw new MatchOperationError(
+      'ROOM_OPERATION_FAILED',
+      'We could not request a rematch. Please try again.',
+      500,
+    );
+  }
+
+  return {
+    rematchRequested: true,
+    requestedBy: result.requestedBy,
+    nextPlayerXId: result.nextPlayerXId,
+  };
+}
+
+export async function acceptMatchRematch(
+  matchId: string,
+): Promise<RematchAcceptResult> {
+  const result = await performRematchOperation('rematch-accept', matchId);
+  const match = parseMatch(result.match);
+  if (!match) {
+    throw new MatchOperationError(
+      'ROOM_OPERATION_FAILED',
+      'We could not start the rematch. Please try again.',
+      500,
+    );
+  }
+
+  return { match, alreadyStarted: result.alreadyStarted === true };
+}

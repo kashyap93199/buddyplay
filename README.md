@@ -74,6 +74,7 @@ src/
   features/player/        Temporary player identity and display name
   features/rooms/         Room creation, joining, and room state
   features/lobby/         Lobby and presence
+  features/matches/        Match state, results, and rematches
   hooks/                  Shared React hooks
   pages/                  Route-level screens
   services/supabase/      Supabase client and trusted-service integration
@@ -90,7 +91,7 @@ public/
 
 ## Current increment
 
-The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is live-verified with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Trusted room operations now support room creation, joining by code, leaving, host-only start, heartbeat/host recovery, and 30-minute inactivity expiry through a JWT-protected Edge Function. The create/join/lobby UI uses membership-scoped reads, private Realtime broadcasts, and Presence. Live two/three-client checks passed for room lifecycle, RLS isolation, concurrent-create safety, and realtime events; test data was removed. Game selection, game detail/mode choice, and local single-player Tic-Tac-Toe are now implemented with a rules engine and bot. Multiplayer match creation, trusted move validation, realtime gameplay synchronization, results/rematch, deployment, and full browser/separate-device accessibility verification remain subsequent increments.
+The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is live-verified with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Trusted room operations support room creation, joining by code, leaving, host-only start, heartbeat/host recovery, and 30-minute inactivity expiry through a JWT-protected Edge Function. The create/join/lobby UI uses membership-scoped reads, private Realtime broadcasts, and Presence. Game selection, game detail/mode choice, and local single-player Tic-Tac-Toe are implemented with a rules engine and bot. Trusted multiplayer match creation, authoritative move validation, replay protection, Realtime synchronization, persisted win/loss/draw results, abandonment handling, and a two-party same-room rematch flow are now live-verified. Cloudflare Pages deployment configuration and full browser/separate-device accessibility verification remain subsequent increments.
 
 ## Deployment
 

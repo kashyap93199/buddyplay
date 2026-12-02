@@ -1,3 +1,4 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import {
   Navigate,
   Outlet,
@@ -7,15 +8,56 @@ import {
   useParams,
 } from 'react-router-dom';
 import { LoadingState } from '../components/LoadingState';
-import { MultiplayerTicTacToePage } from '../pages/MultiplayerTicTacToePage';
 import { usePlayer } from '../features/player/usePlayer';
-import { GameSelectionPage } from '../pages/GameSelectionPage';
 import { PlayerSetupPage } from '../pages/PlayerSetupPage';
-import { PlayPlaceholderPage } from '../pages/PlayPlaceholderPage';
-import { RoomEntryPage } from '../pages/RoomEntryPage';
-import { RoomLobbyPage } from '../pages/RoomLobbyPage';
-import { SinglePlayerTicTacToePage } from '../pages/SinglePlayerTicTacToePage';
-import { TicTacToeDetailPage } from '../pages/TicTacToeDetailPage';
+
+const GameSelectionPage = lazy(() =>
+  import('../pages/GameSelectionPage').then((module) => ({
+    default: module.GameSelectionPage,
+  })),
+);
+const MultiplayerTicTacToePage = lazy(() =>
+  import('../pages/MultiplayerTicTacToePage').then((module) => ({
+    default: module.MultiplayerTicTacToePage,
+  })),
+);
+const PlayPlaceholderPage = lazy(() =>
+  import('../pages/PlayPlaceholderPage').then((module) => ({
+    default: module.PlayPlaceholderPage,
+  })),
+);
+const RoomEntryPage = lazy(() =>
+  import('../pages/RoomEntryPage').then((module) => ({
+    default: module.RoomEntryPage,
+  })),
+);
+const RoomLobbyPage = lazy(() =>
+  import('../pages/RoomLobbyPage').then((module) => ({
+    default: module.RoomLobbyPage,
+  })),
+);
+const SinglePlayerTicTacToePage = lazy(() =>
+  import('../pages/SinglePlayerTicTacToePage').then((module) => ({
+    default: module.SinglePlayerTicTacToePage,
+  })),
+);
+const TicTacToeDetailPage = lazy(() =>
+  import('../pages/TicTacToeDetailPage').then((module) => ({
+    default: module.TicTacToeDetailPage,
+  })),
+);
+
+function RouteLoading() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center px-6">
+      <LoadingState label="Loading…" />
+    </main>
+  );
+}
+
+function LazyPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<RouteLoading />}>{children}</Suspense>;
+}
 
 function RoomInviteRedirect() {
   const { code } = useParams<{ code: string }>();
@@ -59,20 +101,63 @@ export function AppRoutes() {
       <Route path="/" element={<Navigate to="/setup" replace />} />
       <Route path="/setup" element={<PlayerSetupPage />} />
       <Route element={<RequirePlayer />}>
-        <Route path="/play" element={<GameSelectionPage />} />
-        <Route path="/play/tic-tac-toe" element={<TicTacToeDetailPage />} />
+        <Route
+          path="/play"
+          element={
+            <LazyPage>
+              <GameSelectionPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/tic-tac-toe"
+          element={
+            <LazyPage>
+              <TicTacToeDetailPage />
+            </LazyPage>
+          }
+        />
         <Route
           path="/play/tic-tac-toe/solo"
-          element={<SinglePlayerTicTacToePage />}
+          element={
+            <LazyPage>
+              <SinglePlayerTicTacToePage />
+            </LazyPage>
+          }
         />
-        <Route path="/play/placeholder" element={<PlayPlaceholderPage />} />
+        <Route
+          path="/play/placeholder"
+          element={
+            <LazyPage>
+              <PlayPlaceholderPage />
+            </LazyPage>
+          }
+        />
       </Route>
-      <Route path="/rooms" element={<RoomEntryPage />} />
+      <Route
+        path="/rooms"
+        element={
+          <LazyPage>
+            <RoomEntryPage />
+          </LazyPage>
+        }
+      />
       <Route path="/rooms/join/:code" element={<RoomInviteRedirect />} />
-      <Route path="/rooms/:roomId" element={<RoomLobbyPage />} />
+      <Route
+        path="/rooms/:roomId"
+        element={
+          <LazyPage>
+            <RoomLobbyPage />
+          </LazyPage>
+        }
+      />
       <Route
         path="/rooms/:roomId/game"
-        element={<MultiplayerTicTacToePage />}
+        element={
+          <LazyPage>
+            <MultiplayerTicTacToePage />
+          </LazyPage>
+        }
       />
       <Route path="*" element={<Navigate to="/setup" replace />} />
     </Routes>
