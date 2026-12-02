@@ -16,6 +16,7 @@ type PlayerProviderProps = {
 export function PlayerProvider({ children }: PlayerProviderProps) {
   const [player, setPlayer] = useState<Player | null>(null);
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -43,6 +44,12 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
     return () => {
       active = false;
     };
+  }, [restoreAttempt]);
+
+  const retryRestoringPlayer = useCallback(() => {
+    setError(null);
+    setIsLoading(true);
+    setRestoreAttempt((attempt) => attempt + 1);
   }, []);
 
   const saveDisplayName = useCallback(
@@ -70,8 +77,22 @@ export function PlayerProvider({ children }: PlayerProviderProps) {
   const clearError = useCallback(() => setError(null), []);
 
   const value = useMemo<PlayerContextValue>(
-    () => ({ player, isLoading, error, saveDisplayName, clearError }),
-    [player, isLoading, error, saveDisplayName, clearError],
+    () => ({
+      player,
+      isLoading,
+      error,
+      saveDisplayName,
+      retryRestoringPlayer,
+      clearError,
+    }),
+    [
+      player,
+      isLoading,
+      error,
+      saveDisplayName,
+      retryRestoringPlayer,
+      clearError,
+    ],
   );
 
   return (

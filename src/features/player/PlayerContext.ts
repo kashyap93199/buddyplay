@@ -6,6 +6,7 @@ export type PlayerContextValue = {
   isLoading: boolean;
   error: string | null;
   saveDisplayName: (displayName: string) => Promise<Player>;
+  retryRestoringPlayer: () => void;
   clearError: () => void;
 };
 

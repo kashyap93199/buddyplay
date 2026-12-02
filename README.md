@@ -62,7 +62,7 @@ Copy `.env.example` to `.env.local` and replace the placeholders locally. Never 
 
 The Supabase client is initialized lazily. Online features must show a clear configuration error until both public variables are present.
 
-The dedicated `buddyplay` Supabase project is provisioned in `ap-south-1`. See `docs/supabase-setup.md` for the applied migrations, security model, verification results, and the required dashboard step to enable Anonymous Sign-Ins. The migration sources are in `supabase/migrations/`; the local pgTAP smoke test is in `supabase/tests/`.
+The dedicated `buddyplay` Supabase project is provisioned in `ap-south-1` with Anonymous Sign-Ins enabled. See `docs/supabase-setup.md` for the applied migrations, security model, and live identity verification results. The migration sources are in `supabase/migrations/`; the local pgTAP smoke test is in `supabase/tests/`.
 
 ## Source structure
 
@@ -92,7 +92,7 @@ public/
 
 This repository currently contains the verified application foundation only. The temporary foundation route confirms the BuddyPlay brand and build pipeline; it is not the completed landing page or game.
 
-The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is implemented with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Anonymous Sign-Ins must be enabled in the Supabase dashboard before live identity testing. Game selection, game logic, trusted room/game operations, Realtime behavior, and deployment remain subsequent increments.
+The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is implemented with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Live anonymous user creation, player-row insertion/update, friendly failures, and fresh-process session/player restoration have been verified; test identities were removed afterward. Game selection, game logic, trusted room/game operations, Realtime behavior, and deployment remain subsequent increments.
 
 ## Deployment
 

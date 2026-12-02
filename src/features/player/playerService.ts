@@ -62,14 +62,31 @@ export async function createTemporaryPlayer(
     userId = data.user.id;
   }
 
-  const { data, error } = await supabase
+  const { data: existingPlayer, error: lookupError } = await supabase
     .from('players')
-    .upsert(
-      { id: userId, display_name: validName },
-      { onConflict: 'id' },
-    )
     .select(playerColumns)
-    .single<PlayerRow>();
+    .eq('id', userId)
+    .maybeSingle<PlayerRow>();
+
+  if (lookupError) {
+    throw new Error('We could not save your display name. Please try again.');
+  }
+
+  const { data, error } = existingPlayer
+    ? await supabase
+        .from('players')
+        .update({
+          display_name: validName,
+          last_seen_at: new Date().toISOString(),
+        })
+        .eq('id', userId)
+        .select(playerColumns)
+        .single<PlayerRow>()
+    : await supabase
+        .from('players')
+        .insert({ id: userId, display_name: validName })
+        .select(playerColumns)
+        .single<PlayerRow>();
 
   if (error || !data) {
     throw new Error('We could not save your display name. Please try again.');

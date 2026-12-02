@@ -16,7 +16,14 @@ type SetupLocationState = {
 };
 
 export function PlayerSetupPage() {
-  const { player, isLoading, error, saveDisplayName, clearError } = usePlayer();
+  const {
+    player,
+    isLoading,
+    error,
+    saveDisplayName,
+    retryRestoringPlayer,
+    clearError,
+  } = usePlayer();
   const [displayName, setDisplayName] = useState('');
   const [fieldError, setFieldError] = useState<string | undefined>();
   const [isSaving, setIsSaving] = useState(false);
@@ -85,8 +92,16 @@ export function PlayerSetupPage() {
         ) : null}
 
         {error ? (
-          <div className="mb-5">
+          <div className="mb-5 space-y-3">
             <Alert tone="error">{error}</Alert>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={retryRestoringPlayer}
+              className="w-full"
+            >
+              Try restoring again
+            </Button>
           </div>
         ) : null}
 
