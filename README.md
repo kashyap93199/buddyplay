@@ -59,7 +59,9 @@ Only public browser configuration belongs in `VITE_` variables.
 
 Copy `.env.example` to `.env.local` and replace the placeholders locally. Never place a Supabase service-role key, secret key, database password, access token, or other private credential in a `VITE_` variable or frontend source file. Real `.env` files are ignored by Git.
 
-The Supabase client is initialized lazily so the frontend foundation can build before the Supabase project is configured. Online features must show a clear configuration error until both public variables are present.
+The Supabase client is initialized lazily. Online features must show a clear configuration error until both public variables are present.
+
+The dedicated `buddyplay` Supabase project is provisioned in `ap-south-1`. See `docs/supabase-setup.md` for the applied migrations, security model, verification results, and the required dashboard step to enable Anonymous Sign-Ins. The migration sources are in `supabase/migrations/`; the local pgTAP smoke test is in `supabase/tests/`.
 
 ## Source structure
 
@@ -89,7 +91,7 @@ public/
 
 This repository currently contains the verified application foundation only. The temporary foundation route confirms the BuddyPlay brand and build pipeline; it is not the completed landing page or game.
 
-Database schema, RLS policies, player identity, screens, game logic, Realtime behavior, and deployment are implemented in subsequent increments. No database migration has been applied by this setup.
+The initial database schema and RLS policies are applied. Player identity UI, screens, game logic, trusted room/game operations, Realtime behavior, and deployment are implemented in subsequent increments. Anonymous Sign-Ins must be enabled in the Supabase dashboard before browser identity testing.
 
 ## Deployment
 
