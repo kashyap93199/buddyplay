@@ -92,7 +92,7 @@ public/
 
 This repository currently contains the verified application foundation only. The temporary foundation route confirms the BuddyPlay brand and build pipeline; it is not the completed landing page or game.
 
-The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is implemented with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Live anonymous user creation, player-row insertion/update, friendly failures, and fresh-process session/player restoration have been verified; test identities were removed afterward. Game selection, game logic, trusted room/game operations, Realtime behavior, and deployment remain subsequent increments.
+The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is live-verified with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Trusted room operations now support room creation, joining by code, leaving, host-only start, heartbeat/host recovery, and 30-minute inactivity expiry through a JWT-protected Edge Function. The create/join/lobby UI uses membership-scoped reads, private Realtime broadcasts, and Presence. Live two/three-client checks passed for room lifecycle, RLS isolation, concurrent-create safety, and realtime events; test data was removed. Game selection, Tic-Tac-Toe gameplay, move validation, deployment, and full browser/separate-device accessibility verification remain subsequent increments.
 
 ## Deployment
 

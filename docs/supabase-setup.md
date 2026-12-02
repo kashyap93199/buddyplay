@@ -12,7 +12,7 @@ No existing project was reused.
 
 ## Required dashboard configuration
 
-The connector does not expose the Anonymous Sign-Ins toggle. Before browser identity testing, open:
+Anonymous Sign-Ins are enabled for the project. The dashboard location for this setting is:
 
 **Supabase Dashboard → Authentication → Sign In / Providers → Anonymous → Enable**
 
@@ -31,7 +31,7 @@ The following settings were applied through the connector:
 - Refresh-token rotation: preserved as enabled.
 - Refresh-token reuse interval: 10 seconds.
 
-Anonymous sign-ins must also be enabled with the dashboard step above. Do not add OAuth, email, phone, CAPTCHA, or another identity service to the MVP.
+Email and phone providers remain disabled. Do not add OAuth, email, phone, CAPTCHA, or another identity service to the MVP without approval.
 
 ## Applied migrations
 
@@ -39,6 +39,9 @@ Anonymous sign-ins must also be enabled with the dashboard step above. Do not ad
 | --- | --- | --- |
 | `20261202120505` | `initial_buddyplay_schema` | Creates the five PRD tables, constraints, indexes, RLS, Realtime policies, and helper functions. |
 | `20261202120555` | `harden_function_grants` | Removes unnecessary function execution privileges and applies least privilege. |
+| `20261202124034` | `trusted_room_operations` | Adds service-role-only room create/join/leave/start/heartbeat operations with 30-minute expiry. |
+| `20261202124351` | `room_host_recovery` | Adds heartbeat-based stale-host recovery after 45 seconds. |
+| `20261202124508` | `room_concurrency_hardening` | Serializes per-player membership decisions and prevents non-member leave data exposure. |
 
 The migration source files are in `supabase/migrations/`.
 
@@ -68,6 +71,8 @@ The live transaction test created three temporary users and two rooms, then veri
 - Function execution privileges.
 
 Result: **15/15 checks passed**. The entire test transaction was rolled back. No test users, rooms, matches, or results remain.
+
+Live trusted-room verification also passed for anonymous user creation, room creation, normalized code joining, duplicate joins, full and in-progress rejection, membership-scoped reads, private Realtime broadcasts, host-only start, host migration, last-member expiry, concurrent create idempotency, heartbeat activity, and non-member leave denial. Test identities, rooms, and memberships were removed after verification.
 
 ## Local verification
 
