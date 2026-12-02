@@ -1,0 +1,473 @@
+--- PAGE object 4 ---
+UI Design Documentation
+Lightweight Multiplayer Web Gaming Platform
+Version: 1.0
+Status: UI planning and design-option selection
+First game: Tic-Tac-Toe (XO Arena)
+Purpose: Define UI direction before development begins
+1. Important Instruction for AI Coding Agent
+Do not start implementing the final UI until the user confirms the preferred design direction. First present the
+UI recommendations and options in this document to the user. After the user selects a color theme, visual style,
+layout preference, and game-card style, only then begin UI implementation.
+The selected choices must be treated as the approved UI specification. Do not change the confirmed design direction
+without explicit permission from the user.
+2. UI Goal
+The UI should feel like a modern, lightweight, friendly gaming platform—not a basic student project and not an overly
+complex gaming dashboard.
+
+Make it easy for a new user to start playing within seconds.
+
+Support mobile, tablet, and desktop screens.
+
+Make multiplayer room creation and joining extremely simple.
+
+Use clean visual hierarchy and readable typography.
+
+Keep animations subtle and performance-friendly.
+
+Make game cards visually attractive and easy to scan.
+
+Use accessible colors, contrast, buttons, labels, and touch targets.
+3. Design Principles
+
+Mobile-first: design primary flows for small screens first.
+
+Simple over complex: avoid unnecessary menus, popups, and settings.
+
+Fast: avoid heavy images, large libraries, and excessive animation.
+
+Clear: every screen must clearly show the next action.
+
+Friendly: use approachable language and positive feedback.
+
+Consistent: reuse buttons, cards, inputs, colors, spacing, and typography.
+
+Accessible: maintain sufficient color contrast and visible focus states.
+4. Color Theme Options
+The user must select one color theme before UI implementation begins. These are recommendations, not final
+decisions.
+Option
+Theme Name
+Primary Color
+Background
+Accent / Secondary
+Best For
+A
+Neon Arcade
+Electric violet #7C3AED
+Deep navy #0B1020
+Cyan #22D3EE and pink #F472B6
+Modern gaming, energetic feel
+B
+Clean Playful
+Indigo #4F46E5
+Light gray #F8FAFC
+Emerald #10B981 and amber #F59E0B
+Friendly, simple, broad appeal
+C
+Dark Esports
+Cyan #06B6D4
+Near-black #0A0A0A
+Lime #A3E635 and purple #8B5CF6
+Competitive gaming look
+
+--- PAGE object 5 ---
+D
+Retro Pixel
+Red #EF4444
+Cream #FFF7ED
+Blue #3B82F6 and yellow #FACC15
+Casual, nostalgic, fun games
+E
+Minimal Mono
+Slate #0F172A
+White #FFFFFF
+Blue #2563EB and green #16A34A
+Clean, professional, lightweight
+F
+Sunset Social
+Orange #F97316
+Warm dark #1C1917
+Pink #EC4899 and teal #14B8A6
+Social, energetic, friendly platform
+Recommendation: Option B, Clean Playful, is recommended for the first release because it is friendly, readable,
+mobile-friendly, and suitable for casual multiplayer games. Option A is a strong alternative if the user wants a more
+premium gaming look.
+
+--- PAGE object 6 ---
+5. Visual Style Options
+The user must select one visual style direction before UI development begins.
+Option
+Style Name
+Description
+Recommended Use
+A
+Modern Glass
+Frosted cards, soft shadows, rounded corners, subtle gradients
+Premium modern gaming feel
+B
+Flat Minimal
+Solid colors, simple borders, minimal shadows, clean spacing
+Fast, lightweight, easy to maintain
+C
+Neon Glow
+Dark background, glowing borders, vibrant highlights
+Arcade and esports-style platforms
+D
+Soft Playful
+Rounded shapes, pastel accents, friendly illustrations
+Casual and social gaming
+E
+Retro Arcade
+Pixel-inspired accents, bold outlines, arcade-style badges
+Fun, nostalgic game platform
+F
+Card-Based Dashboard
+Clear cards, strong hierarchy, dashboard-like layout
+Multi-game platform with many features
+Recommendation: Option B, Flat Minimal, for the MVP. It keeps the app lightweight and easy to build. Option A can
+be added later as a visual enhancement if performance remains good.
+6. Typography Recommendations
+
+Use one primary sans-serif font family for the entire platform.
+
+Recommended options: Inter, Plus Jakarta Sans, Manrope, or system font stack.
+
+Use bold weights for headings and important actions.
+
+Use regular weight for body text and helper text.
+
+Avoid using more than two font families.
+
+Use large, readable text on mobile.
+
+Do not use decorative or hard-to-read fonts for core UI text.
+Recommended type scale:
+Page title: 24–32px
+Section title: 18–22px
+Body text: 14–16px
+Helper text: 12–14px
+Buttons: 14–16px
+7. Layout Recommendations
+The user must choose a layout direction before implementation.
+Option
+Layout Name
+Description
+Best For
+A
+Centered Card Flow
+Content is centered in compact cards; ideal for onboarding and game setup
+Simple, focused user journey
+B
+Dashboard Grid
+Sidebar or top navigation with a grid of game cards
+Multi-game platform with many features
+C
+Full-Width Hero
+Large hero section on home, followed by game cards and CTA
+Marketing-style landing page
+D
+Mobile App Style
+Bottom navigation, large touch targets, app-like screens
+Mobile-first casual gaming
+E
+Hybrid Layout
+Hero on home, card-based game catalog, centered game/room screens
+Balanced landing and gameplay experience
+Recommendation: Option E, Hybrid Layout, for the MVP. It gives the landing page a polished feel while keeping
+game and room screens simple and focused.
+8. Game Card Options
+The user must choose how game cards should look on the home and game-selection screens.
+Option
+Card Style
+Description
+Pros
+Cons
+A
+Icon + Title
+Simple card with game icon, title, and Play button
+Fast, clean, lightweight
+Less visually rich
+
+--- PAGE object 7 ---
+B
+Illustrated Card
+Card with custom illustration or themed graphic
+More attractive and premium
+Requires assets and more effort
+C
+Gradient Card
+Colored gradient background with icon and title
+Modern and eye-catching
+Can feel generic if overused
+D
+Live Preview Card
+Small animated or static preview of the game board
+Helps users understand the game
+More development effort
+E
+Badge Card
+Card includes mode badges such as Solo, 2P, Online, New
+Clear feature communication
+Can become cluttered if too many badges
+Recommendation: Option A for MVP, with optional mode badges. Add illustrated or live-preview cards later after the
+core platform is stable.
+
+--- PAGE object 8 ---
+9. Required Screens
+
+Landing / Home page.
+
+Display-name entry screen.
+
+Game catalog / game selection screen.
+
+Game detail screen with Single Player and Multiplayer options.
+
+Multiplayer room creation screen.
+
+Join room by code screen.
+
+Multiplayer lobby screen.
+
+Tic-Tac-Toe game board screen.
+
+Game result screen.
+
+Rematch screen or rematch action within result screen.
+
+Error and empty-state screens.
+
+Room-not-found / room-expired screen.
+
+Room-full screen.
+
+Disconnected-player screen.
+10. Screen-by-Screen UI Requirements
+Landing / Home
+
+Clear platform name and short tagline.
+
+Primary CTA: “Start Playing”.
+
+Game catalog with visually clear game cards.
+
+Short explanation of solo and multiplayer modes.
+
+Responsive layout for mobile and desktop.
+
+No mandatory login or signup.
+Player Setup
+
+Display-name input with validation.
+
+Clear helper text: no account required.
+
+Continue button.
+
+Show validation error for empty or overly long names.
+
+Store a temporary player identity for the session.
+Game Selection
+
+Show available games as cards.
+
+Show game name, short description, and supported modes.
+
+Clearly mark Tic-Tac-Toe as available.
+
+Show upcoming games as “Coming Soon” if desired.
+
+Do not show unimplemented games as playable.
+Game Detail
+
+Show game title, rules summary, and mode selection.
+
+Provide Single Player and Multiplayer buttons.
+
+--- PAGE object 9 ---
+
+For multiplayer, provide Create Room and Join Room actions.
+
+Keep the screen simple and focused.
+Room Creation / Join
+
+Create Room generates a unique room code.
+
+Join Room accepts a room code input.
+
+Show clear error messages for invalid, expired, or full rooms.
+
+Use large input fields and buttons on mobile.
+
+Allow easy copy/share of the room code.
+Lobby
+
+Show room code prominently.
+
+Show all joined players and host.
+
+Show online/offline or connected/disconnected status.
+
+Show Start Game button only for host.
+
+Show Leave Room button for all players.
+
+Show live updates when players join or leave.
+Tic-Tac-Toe Board
+
+Show a responsive 3x3 board.
+
+Show both player names and marks.
+
+Clearly show whose turn it is.
+
+Highlight the last move where appropriate.
+
+Disable occupied cells.
+
+Show win line or draw result clearly.
+
+Provide Rematch and Leave Room actions after completion.
+Result / Rematch
+
+Show winner, loser, or draw result.
+
+Show clear rematch action.
+
+Show option to return to lobby or leave room.
+
+Handle rematch requests from both players safely.
+11. Component Library
+Create reusable UI components instead of duplicating styles across screens.
+
+Button: primary, secondary, danger, disabled, and loading states.
+
+Input field: label, placeholder, helper text, error state.
+
+Card: game card, player card, room card.
+
+Badge: Solo, Multiplayer, Coming Soon, Host, Connected.
+
+Modal or bottom sheet: confirm leave room, rematch request, errors.
+
+Toast or inline alert: success, warning, error, info.
+
+Avatar: initial-based avatar or simple icon; no photo upload in MVP.
+
+Empty state: friendly message and next action.
+
+--- PAGE object 10 ---
+
+Loading state: skeleton or lightweight spinner.
+
+Game board component: reusable pattern for grid-based games.
+12. Interaction and Motion
+
+Use subtle transitions only; avoid heavy or distracting animation.
+
+Button press feedback should be immediate.
+
+Show loading state during room creation, joining, and game start.
+
+Show non-blocking inline errors wherever possible.
+
+Use toast notifications for important events such as player joined or game started.
+
+Avoid autoplaying sound; sound must be optional and off by default.
+
+Keep animations under approximately 200–300ms for UI feedback.
+13. Accessibility Requirements
+
+Maintain sufficient text contrast.
+
+Use descriptive labels for inputs and buttons.
+
+Make all interactive elements reachable by keyboard where practical.
+
+Use visible focus indicators.
+
+Use touch targets of at least 44x44px on mobile.
+
+Do not rely on color alone to communicate game state.
+
+Use semantic HTML elements where possible.
+
+Provide alt text for meaningful images and icons.
+14. Responsive Behavior
+
+Mobile: single-column layout, large buttons, easy thumb reach.
+
+Tablet: adaptive two-column layout where useful.
+
+Desktop: centered content with more spacing; avoid unnecessarily wide game boards.
+
+Game board must remain fully visible without horizontal scrolling.
+
+Room code must be easy to read and copy on mobile.
+
+Lobby and game screens must work in both portrait and landscape orientations where practical.
+15. User Confirmation Required
+Before implementing the UI, the AI coding agent must ask the user to confirm the following choices:
+Decision
+Options
+User Selection
+Color theme
+A: Neon Arcade, B: Clean Playful, C: Dark Esports, D: Retro Pixel, E: Minimal Mono, F: Sunset Social
+To be selected
+Visual style
+A: Modern Glass, B: Flat Minimal, C: Neon Glow, D: Soft Playful, E: Retro Arcade, F: Card-Based Dashboard
+To be selected
+Layout
+A: Centered Card Flow, B: Dashboard Grid, C: Full-Width Hero, D: Mobile App Style, E: Hybrid Layout
+To be selected
+Game card style
+A: Icon + Title, B: Illustrated Card, C: Gradient Card, D: Live Preview Card, E: Badge Card
+To be selected
+Font
+Inter, Plus Jakarta Sans, Manrope, or system font stack
+To be selected
+Dark / light mode
+Light only, Dark only, or Light + Dark toggle
+To be selected
+Agent rule: After receiving the user’s selections, update this document with the confirmed design system and only
+then begin UI implementation.
+
+--- PAGE object 11 ---
+16. Definition of UI Ready
+The UI is ready for implementation only after the user confirms:
+
+Color theme.
+
+Visual style.
+
+Layout direction.
+
+Game-card style.
+
+Typography.
+
+Dark/light mode preference.
+
+Required screens and components.
+
+Any custom branding, logo, or platform name.
+17. First UI Deliverable
+After the user confirms the design direction, the first UI deliverable should be a responsive Tic-Tac-Toe multiplayer
+flow:
+
+Home page with Tic-Tac-Toe game card.
+
+Display-name screen.
+
+Game detail screen with Single Player and Multiplayer options.
+
+Create Room and Join Room screens.
+
+Lobby with room code and player presence.
+
+Tic-Tac-Toe board with turn indicator.
+
+Result and rematch screen.
+
+Mobile-friendly error and loading states.

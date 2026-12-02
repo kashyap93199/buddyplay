@@ -1,0 +1,397 @@
+--- PAGE object 4 ---
+BuddyPlay
+Product Requirements Document (PRD) v2.0
+Platform name: BuddyPlay
+Tagline: Play with friends. No signup. Just fun.
+Status: Planning; UI direction approved
+First game: Tic-Tac-Toe (XO Arena)
+Prepared for: AI coding agent implementation
+1. Product Summary
+BuddyPlay is a lightweight, modern, responsive browser-based multiplayer gaming platform. Users play mini-games
+alone or with friends in real time without creating an account.
+The first release supports Tic-Tac-Toe in Single Player and Multiplayer modes. The platform must be modular so
+more games can be added without rewriting the core.
+2. Primary Goal
+Let a user open the website, enter a display name, choose a game, and start playing within seconds. For multiplayer,
+a user creates a room, shares its code, and friends join and play in real time.
+3. Brand Identity
+Item
+Decision
+Name
+BuddyPlay (written with capital B and P)
+Tagline
+Play with friends. No signup. Just fun.
+Personality
+Friendly, playful, fast, social, lightweight
+Tone of copy
+Simple and casual: "Let's play", "Invite your buddy", "Room ready", "Your turn", "You win!", "It's a draw", "Rematch?", "No account needed"
+Avoid
+Technical wording such as "authenticate", "initialize session", "submit credentials"
+Pre-launch check
+Verify domain, social handles, and trademark availability; the name BuddyPlay is already used in other contexts
+4. Target Users
+
+Casual players who want quick browser games.
+
+Friends who want to play together remotely.
+
+Mobile and desktop users.
+
+Users who do not want to create an account.
+5. Core User Flow
+
+User opens BuddyPlay.
+
+User enters a display name.
+
+User sees available games.
+
+User selects Tic-Tac-Toe.
+
+User chooses Single Player or Multiplayer.
+
+Single Player: play against a bot.
+
+Multiplayer: create a room or join with a room code.
+
+Lobby shows players and connection status.
+
+Host starts the game.
+
+--- PAGE object 5 ---
+
+Players play in real time.
+
+Result screen is shown.
+
+Players can request a rematch.
+No email, password, OAuth, profile creation, or mandatory registration.
+6. Game Roadmap
+Priority
+Game
+Working Title
+Mode
+Release
+1
+Tic-Tac-Toe
+XO Arena
+Single Player + 2-player Multiplayer
+MVP (first release)
+2
+Connect Four
+Connect Four
+Single Player + 2-player Multiplayer
+After launch, high
+3
+Memory Match
+Memory Match
+Single Player + Multiplayer
+Medium
+4
+Dots & Boxes
+Dots & Boxes
+2-player Multiplayer
+Medium
+5
+Word Clash
+Word Clash
+Multiplayer word game
+Later
+6
+Rock Paper Scissors
+Quick Duel
+Single Player + Multiplayer
+Optional
+7
+Guess the Number
+Number Rush
+Single Player + Multiplayer
+Optional
+8
+Simon Says
+Pattern Master
+Single Player + Multiplayer
+Optional
+Each game must be an independent module. Do not implement games other than Tic-Tac-Toe in the first release;
+show others as "Coming Soon" only if desired.
+7. MVP Scope
+Must have
+
+Landing page with platform intro and game catalog.
+
+Display-name entry and temporary session identity.
+
+Game selection and game detail screens.
+
+Tic-Tac-Toe with single-player bot.
+
+Multiplayer room creation and joining with unique code.
+
+Real-time lobby, presence, and connection status.
+
+Host-controlled start.
+
+Real-time state sync with turn and move validation.
+
+Win, loss, draw detection and result screen.
+
+Rematch and leave-room.
+
+Basic disconnect/reconnect handling.
+
+Responsive mobile-first UI with loading, error, empty, and invalid-room states.
+
+Supabase PostgreSQL, Realtime, and Row Level Security.
+
+Cloudflare Pages deployment configuration.
+Out of scope for MVP
+
+Accounts, login, email verification, profiles, friends list.
+
+Chat, leaderboards, match history, tournaments.
+
+Payments, ads, advanced matchmaking, spectator mode.
+
+Other games (Connect Four, Word Clash, Memory Match, Dots & Boxes, etc.).
+
+Dark mode, complex analytics, paid infrastructure.
+
+--- PAGE object 6 ---
+8. Tic-Tac-Toe Requirements
+Rules
+
+Two players, X and O, on a 3x3 board; X moves first; turns alternate.
+
+Three identical marks in a row, column, or diagonal wins; full board without winner is a draw.
+
+No move on an occupied cell, out of turn, or after game end.
+Single Player
+
+Human is X, bot is O; bot makes valid moves only.
+
+Bot: win if possible, block opponent win, else pick a reasonable cell.
+
+No external AI API; works fully in the browser.
+Multiplayer
+
+Exactly two humans; Player 1 is X, Player 2 is O; host starts the game.
+
+Moves sync in real time; UI shows whose turn it is.
+
+Authoritative state validated by trusted backend logic; invalid events rejected.
+9. Room System
+
+Each room has: unique ID, human-readable code, game ID, host ID, player list, max capacity, status, created
+and last-activity timestamps, current match reference.
+
+Lifecycle: CREATED, WAITING, READY, PLAYING, COMPLETED; may become EXPIRED or cleaned up
+after inactivity.
+
+Codes: at least 6 characters, unambiguous uppercase alphanumeric (exclude 0, O, 1, I), cryptographically
+random.
+
+Join must handle: valid, invalid, expired, full, already joined, duplicate attempt, game in progress.
+
+Lobby shows: code, game, host, players, connection status, Start Game (host only), Leave Room (all).
+
+Host disconnect: migrate host to an active player; if none remain, expire the room; no orphaned rooms.
+10. Real-Time Requirements
+Use Supabase Presence for online status and lobby updates, and Broadcast for low-latency game events.
+PostgreSQL stores only rooms, memberships, and completed match data, not every move.
+
+Events: player_joined, player_left, player_disconnected, player_reconnected, game_started, move_made,
+turn_changed, game_ended, rematch_requested, rematch_accepted, room_closed.
+
+Never trust client-submitted results or arbitrary state changes.
+11. Technical Stack
+
+Frontend: React, Vite, TypeScript, Tailwind CSS, React Router (or equivalent).
+
+Backend: Supabase PostgreSQL, Realtime, Edge Functions where trusted logic is needed.
+
+Hosting: Cloudflare Pages. Version control: GitHub.
+
+One Supabase project initially.
+
+No Render, paid VPS, Oracle Cloud, or other paid infrastructure without explicit justification.
+12. Project Structure
+src/: components, pages, games/tic-tac-toe, features/(player, rooms, lobby), services/(supabase, realtime), hooks,
+types, utils.
+supabase/: migrations, functions.
+
+--- PAGE object 7 ---
+Guideline only; do not reorganize an existing working project unnecessarily. Adding a game = new module + catalog
+registration.
+13. Database Requirements
+
+players: temporary ID, display name, created and last-seen timestamps.
+
+rooms: ID, code, game ID, host ID, status, capacity, timestamps, current match ID.
+
+room_players: room ID, player ID, joined timestamp, connection status, role, ready state.
+
+matches: ID, room ID, game ID, player IDs, status, winner, start and end timestamps.
+
+match_results: match ID, player ID, result, score, created timestamp; written only after a match ends.
+
+No email, password, or permanent account data.
+14. Security Requirements
+
+Row Level Security on all relevant tables; secure room access via membership and code validation.
+
+Validate display names, room codes, and game events; rate limit where appropriate.
+
+Prevent unauthorized room changes, duplicate joins, and replayed or invalid events.
+
+Safe handling of temporary identities.
+
+Never expose the Supabase service-role key in frontend code or the repository; use environment variables;
+only the anon key may be in the client.
+
+Tic-Tac-Toe backend checks: player in match, match active, player's turn, cell in range and empty, correct
+result.
+15. UI/UX Specification (Approved)
+The UI direction below is approved and final. The AI coding agent must not change it without explicit user approval.
+Item
+Final Decision
+Color theme
+B: Clean Playful
+Visual style
+B: Flat Minimal
+Layout
+E: Hybrid (friendly hero on home, game cards, centered game and room screens)
+Game cards
+A: Icon + Title, with optional badges (Solo, 2 Players, Online, Coming Soon)
+Font
+Inter (fallback: system sans-serif)
+Theme mode
+Light mode only for MVP
+Design token
+Value
+Primary
+Indigo (Tailwind indigo-600, #4F46E5)
+Background
+#F8FAFC
+Surface / card
+#FFFFFF
+Text primary
+#0F172A
+Text secondary
+#64748B
+Success
+Emerald (emerald-500, #10B981)
+Warning / highlight
+Amber (amber-500, #F59E0B)
+Error
+Red
+Borders
+Light slate
+Radius
+rounded-xl for cards, rounded-lg for buttons and inputs
+
+--- PAGE object 8 ---
+
+Primary CTAs: Start Playing, Create Room, Join Room, Start Game, Rematch. Secondary: Copy Code, Leave
+Room, Back to Home.
+
+Mobile-first; single column on mobile; large touch targets of at least 44x44px.
+
+Subtle borders and very light shadows; no heavy animation (under about 300ms); no autoplay sound.
+
+Room code must be prominent and easy to copy; turn indicator must be clear.
+
+Accessible contrast, visible focus states, labels on all inputs, do not rely on color alone for game state.
+
+Required screens: Home, Player Setup, Game Selection, Game Detail (mode choice), Create/Join Room,
+Lobby, Tic-Tac-Toe Board, Result/Rematch, plus error, empty, loading, room-not-found, room-expired,
+room-full, and disconnected states.
+
+Reusable components: Button, Input, Card (game/player/room), Badge, Modal or bottom sheet, Toast or inline
+alert, initial-based Avatar, Empty state, Loading state, reusable grid game board.
+16. Error and Edge Cases
+
+Empty or too-long display name; invalid, missing, or expired room code; full room; already in room.
+
+Host leaves before start; disconnect in lobby or game; refresh; network interruption.
+
+Invalid move, wrong-player move, move after game end; rematch conflict; inactivity cleanup.
+
+Every case needs a clear, friendly message.
+17. Free-Tier Constraints
+
+Zero-cost deployment target.
+
+Capacity targets: 2-10 concurrent players initially, 20 next; about 50 only after load testing.
+
+Verify current official Supabase and Cloudflare free-tier limits before deployment.
+
+Monitor Realtime connections and messages, database size, bandwidth, function invocations, latency, and
+reconnection.
+
+Use Broadcast for temporary events; persist only essentials.
+18. Testing Requirements
+
+Single-player flow; room create/join; invalid, full, and duplicate join.
+
+Lobby presence; host start; real-time sync; turn enforcement; invalid move rejection.
+
+Win, draw, rematch; disconnect, refresh/reconnect, host disconnect; room cleanup.
+
+Mobile usability; Cloudflare Pages deployment.
+
+Test with at least two separate browser sessions or devices.
+19. Development Rules for AI Coding Agent
+
+Do not assume features exist; inspect any existing repository first.
+
+Do not rewrite working modules unnecessarily; build in small testable increments.
+
+Keep game modules independent; avoid unnecessary dependencies and paid services.
+
+Never expose private keys; document all environment variables.
+
+Give exact file paths and commands; explain migrations and Supabase setup step by step.
+
+Do not claim completion without verification; ask when requirements are ambiguous.
+
+Use BuddyPlay as the platform name and follow the approved UI specification in Section 15.
+20. Definition of Done
+
+--- PAGE object 9 ---
+
+User enters a name and plays without registration; can play Tic-Tac-Toe vs bot.
+
+Two users create and join a room by code; lobby updates live; host starts; moves sync in real time.
+
+Invalid moves rejected; win, loss, draw correct; rematch works.
+
+Disconnect/reconnect handled reasonably; RLS and server-side validation in place.
+
+Deployed on Cloudflare Pages; no secrets in frontend; project builds.
+
+Works on mobile and desktop and matches the approved BuddyPlay UI.
+21. Recommended Build Order
+
+Project setup: React, Vite, TypeScript, Tailwind (with BuddyPlay design tokens and Inter), routing.
+
+Supabase setup: env variables, client, migrations, RLS.
+
+Player identity and display-name screen.
+
+Landing page and game catalog.
+
+Tic-Tac-Toe single player.
+
+Room create/join; lobby with Presence.
+
+Multiplayer Tic-Tac-Toe with server-side validation.
+
+Disconnect, reconnect, cleanup; rematch.
+
+UI polish and error states; Cloudflare Pages deployment.
+
+Multi-session testing and fixes.
+22. First Deliverable
+A deployed BuddyPlay Tic-Tac-Toe multiplayer MVP where two users join a room by code, see each other in the
+lobby, play in real time, see the result, and rematch. Start with Tic-Tac-Toe only and keep the architecture ready for
+future games.
