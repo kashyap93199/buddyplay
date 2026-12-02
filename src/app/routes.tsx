@@ -21,11 +21,6 @@ const MultiplayerTicTacToePage = lazy(() =>
     default: module.MultiplayerTicTacToePage,
   })),
 );
-const PlayPlaceholderPage = lazy(() =>
-  import('../pages/PlayPlaceholderPage').then((module) => ({
-    default: module.PlayPlaceholderPage,
-  })),
-);
 const RoomEntryPage = lazy(() =>
   import('../pages/RoomEntryPage').then((module) => ({
     default: module.RoomEntryPage,
@@ -125,15 +120,7 @@ export function AppRoutes() {
             </LazyPage>
           }
         />
-        <Route
-          path="/play/placeholder"
-          element={
-            <LazyPage>
-              <PlayPlaceholderPage />
-            </LazyPage>
-          }
-        />
-      </Route>
+              </Route>
       <Route
         path="/rooms"
         element={

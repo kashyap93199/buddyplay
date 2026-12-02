@@ -74,14 +74,10 @@ src/
   features/player/        Temporary player identity and display name
   features/rooms/         Room creation, joining, and room state
   features/lobby/         Lobby and presence
-  features/matches/        Match state, results, and rematches
-  hooks/                  Shared React hooks
+  features/matches/       Match state, results, and rematches
   pages/                  Route-level screens
   services/supabase/      Supabase client and trusted-service integration
-  services/realtime/      Presence and Broadcast integration
   styles/                 Tailwind entry and BuddyPlay design tokens
-  types/                  Shared TypeScript types
-  utils/                  Small shared utilities
 supabase/
   migrations/             Reviewed database migrations and RLS
   functions/              Edge Functions for trusted operations
