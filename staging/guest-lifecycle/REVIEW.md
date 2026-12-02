@@ -39,3 +39,9 @@ The read-only candidate RPC and mutating claim RPC are service-role only. Claim 
 - Test Auth Admin deletion and stale JWTs in disposable hosted staging. Admin get/delete is not atomic with account conversion; before enabling deletion, prohibit account conversion for managed guests or provide an atomic alternative. Verify deployed secret configuration and retries/concurrent claims against real services.
 - Agree on how to resolve stranded active matches. This proposal deliberately leaves these guests and rooms protected; it never silently abandons or deletes them. It also leaves Auth-only orphan users and physical room pruning out of scope until separate eligibility rules are reviewed.
 - Capture a real production backup before any approved application, inspect lock/backfill impact, and run a dry-run review before discussing a deletion-enabled release. Nothing here creates a schedule.
+
+## Corrections found in the Phase 2 deliverable review
+
+- **Behavior change not previously disclosed:** the proposed `expire_stale_rooms()` replacement excludes `PLAYING` rooms and any room with an active match. The original (`20261202124034_trusted_room_operations.sql`) expires every non-`COMPLETED`/`EXPIRED` room after 30 minutes idle. Consequence: an abandoned in-game room never expires, and `guest_cleanup_eligible` treats it as live, so its guests stay blocked from cleanup indefinitely. Needs an explicit product decision (for example, an abandonment timeout that still protects a genuinely live match) before any rollout.
+- The proposed `record_guest_heartbeat` / `current_guest_status` RPCs are not yet called by any client code. The global 10-second heartbeat and offline UI are not implemented; the proposal is database-only.
+- No client file, Edge Function, or `supabase/config` file has been changed by the staging proposal. The only app-code changes are in checkpoint `789d79b`.
