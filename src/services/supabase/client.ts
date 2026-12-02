@@ -16,9 +16,10 @@ export function getSupabaseClient(): SupabaseClient {
 
   client ??= createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
-      autoRefreshToken: false,
+      autoRefreshToken: true,
       detectSessionInUrl: false,
-      persistSession: false,
+      persistSession: true,
+      storageKey: 'buddyplay-temporary-identity',
     },
   });
 
