@@ -60,6 +60,28 @@ The migration source files are in `supabase/migrations/`.
 - Realtime uses private `room:{room_uuid}` topics.
 - Clients may publish Presence but not arbitrary game Broadcasts.
 
+## Anonymous identity recovery
+
+A persisted browser session can outlive the anonymous Auth user it references
+(for example, after test cleanup or server-side user deletion). In that state,
+`getSession()` still returns local session data, but inserting the player row
+fails because `players.id` references `auth.users(id)`. The observed response
+was HTTP 409 with PostgreSQL code `23503` on `players_id_fkey`.
+
+The identity service now validates the persisted user with `auth.getUser()`
+before using its ID. A confirmed invalid/missing user or refresh session is
+cleared with a local-only sign-out, and the next save creates a fresh anonymous
+identity. A foreign-key race between validation and insert also clears the
+orphaned session and retries exactly once. Temporary network/Auth failures do
+not clear the session; **Try restoring again** reruns the same validation and
+restoration path. Development diagnostics include the operation, Supabase
+error code/message, and boolean auth state without tokens, session objects, or
+display names.
+
+This recovery uses the existing Auth and RLS model. It does not weaken
+policies, require a service-role key in the browser, or need a database
+migration.
+
 ## Verification completed
 
 The live transaction test created three temporary users and two rooms, then verified:
