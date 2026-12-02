@@ -15,7 +15,8 @@ type RoomAction =
   | 'join'
   | 'leave'
   | 'start'
-  | 'heartbeat';
+  | 'heartbeat'
+  | 'move';
 
 const actionNames = new Set<RoomAction>([
   'create',
@@ -23,6 +24,7 @@ const actionNames = new Set<RoomAction>([
   'leave',
   'start',
   'heartbeat',
+  'move',
 ]);
 
 function response(body: unknown, status = 200): Response {
@@ -36,8 +38,9 @@ function errorResponse(
   code: string,
   message: string,
   status: number,
+  extra: Record<string, unknown> = {},
 ): Response {
-  return response({ ok: false, code, message }, status);
+  return response({ ok: false, code, message, ...extra }, status);
 }
 
 function stringValue(body: JsonObject, key: string): string | undefined {
@@ -61,6 +64,11 @@ function actionErrorStatus(code: string): number {
     case 'GAME_IN_PROGRESS':
     case 'GAME_ALREADY_STARTED':
     case 'ROOM_NOT_READY':
+      return 409;
+    case 'STALE_STATE':
+      return 409;
+    case 'NOT_YOUR_TURN':
+    case 'CELL_OCCUPIED':
       return 409;
     case 'HOST_ONLY':
     case 'NOT_A_MEMBER':
@@ -178,6 +186,43 @@ Deno.serve(async (request: Request) => {
       parameters = { p_player_id: playerId, p_code: code };
       break;
     }
+    case 'move': {
+      const matchId = stringValue(body, 'matchId') ?? '';
+      const cellIndex = body.cellIndex;
+      const expectedVersion = body.expectedVersion;
+      if (!isUuid(matchId)) {
+        return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
+      }
+      if (
+        !Number.isInteger(cellIndex) ||
+        (cellIndex as number) < 0 ||
+        (cellIndex as number) > 8
+      ) {
+        return errorResponse(
+          'INVALID_CELL',
+          'Choose an empty square on the board.',
+          400,
+        );
+      }
+      if (
+        !Number.isInteger(expectedVersion) ||
+        (expectedVersion as number) < 0
+      ) {
+        return errorResponse(
+          'INVALID_VERSION',
+          'The game state is invalid. Refresh the board.',
+          400,
+        );
+      }
+      rpcName = 'make_match_move';
+      parameters = {
+        p_match_id: matchId,
+        p_player_id: playerId,
+        p_cell_index: cellIndex,
+        p_expected_version: expectedVersion,
+      };
+      break;
+    }
     case 'leave':
     case 'start':
     case 'heartbeat': {
@@ -206,7 +251,11 @@ Deno.serve(async (request: Request) => {
     );
   }
 
-  const result = data as { ok?: boolean; code?: string } | null;
+  const result = data as {
+    ok?: boolean;
+    code?: string;
+    match?: unknown;
+  } | null;
   if (!result || result.ok !== true) {
     const code = result?.code ?? 'ROOM_OPERATION_FAILED';
     const messages: Record<string, string> = {
@@ -222,12 +271,23 @@ Deno.serve(async (request: Request) => {
       GAME_ALREADY_STARTED: 'This game has already started.',
       HOST_ONLY: 'Only the host can start the game.',
       NOT_A_MEMBER: 'You are not a member of this room.',
+      MATCH_NOT_FOUND: 'This game is no longer available.',
+      NOT_A_PARTICIPANT: 'You are not a player in this game.',
+      GAME_OVER: 'This game has already ended.',
+      GAME_NOT_ACTIVE: 'This game is not active.',
+      STALE_STATE: 'The game changed. The latest board is shown.',
+      NOT_YOUR_TURN: 'Wait for your turn.',
+      CELL_OCCUPIED: 'That square is already taken.',
+      INVALID_CELL: 'Choose an empty square on the board.',
+      INVALID_VERSION: 'The game state is invalid. Refresh the board.',
+      INVALID_MATCH: 'That game is not available.',
     };
 
     return errorResponse(
       code,
       messages[code] ?? 'We could not update the room. Please try again.',
       actionErrorStatus(code),
+      result?.match ? { match: result.match } : {},
     );
   }
 

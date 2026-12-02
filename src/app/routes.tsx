@@ -7,6 +7,7 @@ import {
   useParams,
 } from 'react-router-dom';
 import { LoadingState } from '../components/LoadingState';
+import { MultiplayerTicTacToePage } from '../pages/MultiplayerTicTacToePage';
 import { usePlayer } from '../features/player/usePlayer';
 import { GameSelectionPage } from '../pages/GameSelectionPage';
 import { PlayerSetupPage } from '../pages/PlayerSetupPage';
@@ -69,6 +70,10 @@ export function AppRoutes() {
       <Route path="/rooms" element={<RoomEntryPage />} />
       <Route path="/rooms/join/:code" element={<RoomInviteRedirect />} />
       <Route path="/rooms/:roomId" element={<RoomLobbyPage />} />
+      <Route
+        path="/rooms/:roomId/game"
+        element={<MultiplayerTicTacToePage />}
+      />
       <Route path="*" element={<Navigate to="/setup" replace />} />
     </Routes>
   );

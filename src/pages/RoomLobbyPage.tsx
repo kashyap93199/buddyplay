@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
 import { Button } from '../components/Button';
@@ -39,6 +39,15 @@ function LobbyContent() {
 
   const isHost = player?.id === room?.hostId;
   const canStart = isHost && room?.status === 'READY' && members.length === 2;
+  const matchPath = room?.currentMatchId
+    ? `/rooms/${room.id}/game`
+    : null;
+
+  useEffect(() => {
+    if (room?.status === 'PLAYING' && matchPath) {
+      navigate(matchPath, { replace: true });
+    }
+  }, [matchPath, navigate, room?.status]);
 
   async function handleCopy() {
     if (!room) return;
