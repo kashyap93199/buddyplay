@@ -225,7 +225,25 @@ export async function loadCurrentPlayer(): Promise<Player | null> {
   return data ? toPlayer(data) : null;
 }
 
-export async function createTemporaryPlayer(
+let guestInitialization: Promise<Player> | null = null;
+
+export function createTemporaryPlayer(displayName: string): Promise<Player> {
+  if (guestInitialization) return guestInitialization;
+
+  // Re-read the persisted session inside the lock: another tab may have
+  // initialized it while this tab was waiting. The SDK's own Auth locks
+  // do not cover the complete check, signup and profile-write sequence.
+  const initialize = () => initializeTemporaryPlayer(displayName);
+  const pending = typeof navigator !== 'undefined' && navigator.locks?.request
+    ? navigator.locks.request('buddyplay-guest-initialization', initialize)
+    : initialize();
+  guestInitialization = pending.finally(() => {
+    guestInitialization = null;
+  });
+  return guestInitialization;
+}
+
+async function initializeTemporaryPlayer(
   displayName: string,
 ): Promise<Player> {
   const validName = requireValidName(displayName);
@@ -268,7 +286,8 @@ export async function updatePlayerDisplayName(
   displayName: string,
 ): Promise<Player> {
   const validName = requireValidName(displayName);
-  const userId = await ensureAnonymousUserId('update display name');
+  const userId = await getValidatedSessionUserId('update display name');
+  if (!userId) throw new Error('Your guest session ended. Please reopen player setup.');
   const supabase = getSupabaseClient();
 
   const { data, error } = await supabase

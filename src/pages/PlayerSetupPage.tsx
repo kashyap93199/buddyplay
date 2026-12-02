@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Alert } from '../components/Alert';
+import { BuddyPlayMark } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { LoadingState } from '../components/LoadingState';
@@ -32,7 +33,7 @@ export function PlayerSetupPage() {
 
   if (isLoading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-6">
+      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
         <LoadingState label="Getting your player ready…" />
       </main>
     );
@@ -67,32 +68,46 @@ export function PlayerSetupPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8">
+    <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8">
       <section
-        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+        className="bp-panel bp-enter w-full max-w-md rounded-3xl p-6 sm:p-8"
         aria-labelledby="setup-title"
       >
-        <div className="mb-7 text-center">
-          <p className="text-sm font-bold text-indigo-600">BuddyPlay</p>
+        <div className="text-center">
+          <div className="flex justify-center">
+            <span className="relative">
+              <BuddyPlayMark className="size-16" />
+              <span
+                aria-hidden="true"
+                className="absolute -inset-3 -z-10 rounded-full bg-[var(--color-bp-primary)] opacity-15 blur-2xl"
+              />
+            </span>
+          </div>
+          <p className="mt-5 text-xs font-bold uppercase tracking-[0.2em] text-[#b8a5ff]">
+            Welcome to BuddyPlay
+          </p>
           <h1
             id="setup-title"
-            className="mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
+            className="mt-3 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl"
           >
             What should we call you?
           </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
-            Pick a display name and let’s play. No account needed.
+          <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-[var(--color-bp-muted)]">
+            Pick a display name and let’s play. No account, email, or password
+            needed.
           </p>
         </div>
 
         {!isSupabaseConfigured ? (
-          <Alert tone="warning">
-            Online play is not available right now. Please try again later.
-          </Alert>
+          <div className="mt-6">
+            <Alert tone="warning">
+              Online play is not available right now. Please try again later.
+            </Alert>
+          </div>
         ) : null}
 
         {error ? (
-          <div className="mb-5 space-y-3">
+          <div className="mt-6 space-y-3">
             <Alert tone="error">{error}</Alert>
             <Button
               type="button"
@@ -105,7 +120,7 @@ export function PlayerSetupPage() {
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate>
+        <form onSubmit={handleSubmit} noValidate className="mt-7">
           <Input
             label="Display name"
             name="displayName"
@@ -133,8 +148,20 @@ export function PlayerSetupPage() {
             className="mt-6 w-full"
           >
             Continue
+            <span aria-hidden="true">→</span>
           </Button>
         </form>
+
+        <div className="mt-7 flex items-center gap-3" aria-hidden="true">
+          <span className="bp-divider flex-1" />
+          <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[var(--color-bp-subtle)]">
+            No signup
+          </span>
+          <span className="bp-divider flex-1" />
+        </div>
+        <p className="mt-4 text-center text-xs leading-5 text-[var(--color-bp-subtle)]">
+          Your temporary player stays ready when you refresh this browser.
+        </p>
       </section>
     </main>
   );

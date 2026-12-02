@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
+import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
 import { LoadingState } from '../components/LoadingState';
+import {
+  ConnectionPill,
+  GameStatus,
+  PlayerCard,
+} from '../components/PlayerCard';
 import { usePlayer } from '../features/player/usePlayer';
 import {
   acceptMatchRematch,
@@ -14,7 +20,13 @@ import {
   type Match,
   type MatchResult,
 } from '../features/matches/index';
-import { leaveRoom, loadRoom, type Room } from '../features/rooms/index';
+import {
+  leaveRoom,
+  loadRoom,
+  loadRoomMembers,
+  type Room,
+  type RoomMember,
+} from '../features/rooms/index';
 import { evaluateBoard } from '../games/tic-tac-toe/engine';
 import { TicTacToeBoard } from '../games/tic-tac-toe/TicTacToeBoard';
 import { getSupabaseClient } from '../services/supabase/client';
@@ -25,6 +37,14 @@ type RealtimeMatchEvent = {
   matchId?: string;
   playerId?: string;
 };
+
+type PresencePayload = {
+  playerId?: string;
+  displayName?: string;
+  onlineAt?: string;
+};
+
+type PresenceState = Record<string, PresencePayload[]>;
 
 type RematchState =
   | { kind: 'idle' }
@@ -65,6 +85,10 @@ export function MultiplayerTicTacToePage() {
   const navigate = useNavigate();
   const [match, setMatch] = useState<Match | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
+  const [members, setMembers] = useState<RoomMember[]>([]);
+  const [onlinePlayerIds, setOnlinePlayerIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [results, setResults] = useState<MatchResult[]>([]);
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [connectionState, setConnectionState] =
@@ -116,8 +140,12 @@ export function MultiplayerTicTacToePage() {
     if (!roomId) return null;
 
     try {
-      const loadedRoom = await loadRoom(roomId);
+      const [loadedRoom, loadedMembers] = await Promise.all([
+        loadRoom(roomId),
+        loadRoomMembers(roomId),
+      ]);
       setRoom(loadedRoom);
+      setMembers(loadedMembers);
       if (!loadedRoom?.currentMatchId) {
         setLoadState('missing');
         return null;
@@ -166,6 +194,18 @@ export function MultiplayerTicTacToePage() {
       }, 100);
     };
 
+    const syncPresence = () => {
+      if (!active) return;
+      const state = channel.presenceState<PresencePayload>() as PresenceState;
+      const ids = new Set(
+        Object.values(state)
+          .flat()
+          .map((entry) => entry.playerId)
+          .filter((id): id is string => Boolean(id)),
+      );
+      setOnlinePlayerIds(ids);
+    };
+
     channel
       .on('broadcast', { event: 'room_event' }, ({ payload }) => {
         const event = payload as RealtimeMatchEvent;
@@ -191,7 +231,9 @@ export function MultiplayerTicTacToePage() {
           );
         }
       })
-      .on('presence', { event: 'sync' }, () => undefined);
+      .on('presence', { event: 'sync' }, syncPresence)
+      .on('presence', { event: 'join' }, syncPresence)
+      .on('presence', { event: 'leave' }, syncPresence);
 
     channel.subscribe((status) => {
       if (!active) return;
@@ -360,7 +402,7 @@ export function MultiplayerTicTacToePage() {
 
   if (isPlayerLoading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-6">
+      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
         <LoadingState label="Getting your player ready…" />
       </main>
     );
@@ -376,7 +418,7 @@ export function MultiplayerTicTacToePage() {
 
   if (loadState === 'loading') {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-6">
+      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
         <LoadingState label="Opening the game…" />
       </main>
     );
@@ -384,13 +426,15 @@ export function MultiplayerTicTacToePage() {
 
   if (loadState === 'missing' || !match) {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-5 py-10">
-        <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-          <p className="text-sm font-bold text-indigo-600">BuddyPlay</p>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">
+      <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10">
+        <section className="bp-panel w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
+          <div className="flex justify-center">
+            <BuddyPlayLogo />
+          </div>
+          <h1 className="mt-6 text-2xl font-extrabold tracking-[-0.035em] text-[var(--color-bp-text)]">
             Game not available
           </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">
+          <p className="mt-3 text-sm leading-6 text-[var(--color-bp-muted)]">
             The match has not started, has ended, or is no longer available to
             your player.
           </p>
@@ -412,13 +456,17 @@ export function MultiplayerTicTacToePage() {
 
   if (loadState === 'error') {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-5 py-10">
-        <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-          <p className="text-sm font-bold text-indigo-600">BuddyPlay</p>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">
+      <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10">
+        <section className="bp-panel w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
+          <div className="flex justify-center">
+            <BuddyPlayLogo />
+          </div>
+          <h1 className="mt-6 text-2xl font-extrabold tracking-[-0.035em] text-[var(--color-bp-text)]">
             We could not open the game
           </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600">{error}</p>
+          <p className="mt-3 text-sm leading-6 text-[var(--color-bp-muted)]">
+            {error}
+          </p>
           <Button className="mt-6 w-full" onClick={() => void resolveMatch()}>
             Try again
           </Button>
@@ -442,102 +490,100 @@ export function MultiplayerTicTacToePage() {
 
   let statusHeading = 'Waiting for the round…';
   let statusDetail = 'The latest board is shown.';
+  let statusTone: 'neutral' | 'turn' | 'success' | 'danger' | 'draw' =
+    'neutral';
 
   if (isComplete) {
     if (match.winnerId === player.id) {
       statusHeading = 'You win!';
       statusDetail = 'Three in a row. Great game.';
+      statusTone = 'success';
     } else if (match.winnerId) {
       statusHeading = 'Buddy wins!';
       statusDetail = 'Good game. Ready for another round?';
+      statusTone = 'danger';
     } else {
       statusHeading = 'It’s a draw!';
       statusDetail = 'No empty squares left.';
+      statusTone = 'draw';
     }
   } else if (isAbandoned) {
     statusHeading = 'Round ended';
     statusDetail = 'A player left the room, so this match is over.';
+    statusTone = 'neutral';
   } else if (isMyTurn) {
     statusHeading = 'Your turn';
     statusDetail = 'Choose any empty square.';
+    statusTone = 'turn';
   } else {
     statusHeading = 'Buddy’s turn';
     statusDetail = 'Wait for your buddy to choose a square.';
+    statusTone = 'neutral';
   }
 
+  const playerX = members.find((member) => member.playerId === match.playerXId);
+  const playerO = members.find((member) => member.playerId === match.playerOId);
+  const playerXName =
+    playerMark === 'X' ? player.displayName : playerX?.displayName ?? 'Buddy';
+  const playerOName =
+    playerMark === 'O' ? player.displayName : playerO?.displayName ?? 'Buddy';
+  const playerXRole = playerX?.role === 'host' ? 'Host' : 'Player';
+  const playerORole = playerO?.role === 'host' ? 'Host' : 'Player';
+  const playerXOnline =
+    connectionState === 'live' &&
+    (onlinePlayerIds.has(match.playerXId) || match.playerXId === player.id);
+  const playerOOnline =
+    connectionState === 'live' &&
+    (onlinePlayerIds.has(match.playerOId) || match.playerOId === player.id);
+
   return (
-    <main className="min-h-dvh bg-slate-50 px-5 py-6 sm:px-8 sm:py-8">
-      <div className="mx-auto w-full max-w-lg">
+    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+      <div className="bp-enter mx-auto w-full max-w-lg">
         <div className="flex items-center justify-between gap-4">
-          <Link
-            to={`/rooms/${roomId}`}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-indigo-700 hover:text-indigo-900"
-          >
-            ← Room
+          <Link to={`/rooms/${roomId}`} className="bp-link">
+            <span aria-hidden="true">←</span>
+            Room
           </Link>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            Multiplayer
-          </span>
+          <div className="flex items-center gap-2">
+            {room?.code ? (
+              <span className="bp-badge">Room {room.code}</span>
+            ) : null}
+            <ConnectionPill
+              state={connectionState}
+              label={connectionLabel(connectionState)}
+            />
+          </div>
         </div>
 
-        <header className="mt-3 text-center">
-          <p className="text-sm font-bold text-indigo-600">BuddyPlay</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <header className="mt-5 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#b8a5ff]">
+            Multiplayer
+          </p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Tic-Tac-Toe
           </h1>
-          {room?.code ? (
-            <p className="mt-1 text-xs font-semibold tracking-widest text-slate-500">
-              ROOM {room.code}
-            </p>
-          ) : null}
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">
-          <div
-            className={`rounded-xl border p-4 text-center ${
+          <PlayerCard
+            name={playerXName}
+            mark="X"
+            subtitle={`${playerMark === 'X' ? 'You · ' : ''}${playerXRole}`}
+            active={
               match.status === 'ACTIVE' && match.currentTurn === match.playerXId
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 bg-white'
-            }`}
-          >
-            <p className="truncate text-sm font-semibold text-slate-700">
-              {playerMark === 'X' ? player.displayName : 'Buddy'}
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-indigo-700">X</p>
-            <p className="mt-1 text-xs text-slate-500">
-              {playerMark === 'X' ? 'You · Host' : 'Host'}
-            </p>
-          </div>
-          <div
-            className={`rounded-xl border p-4 text-center ${
-              match.status === 'ACTIVE' && match.currentTurn === match.playerOId
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 bg-white'
-            }`}
-          >
-            <p className="truncate text-sm font-semibold text-slate-700">
-              {playerMark === 'O' ? player.displayName : 'Buddy'}
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-700">O</p>
-            <p className="mt-1 text-xs text-slate-500">
-              {playerMark === 'O' ? 'You' : 'Player'}
-            </p>
-          </div>
-        </section>
-
-        <div className="mt-4 flex items-center justify-center gap-2 text-sm text-slate-500">
-          <span
-            aria-hidden="true"
-            className={`size-2 rounded-full ${
-              connectionState === 'live'
-                ? 'bg-emerald-500'
-                : connectionState === 'offline'
-                  ? 'bg-red-500'
-                  : 'bg-amber-500'
-            }`}
+            }
+            status={playerXOnline ? 'online' : 'offline'}
           />
-          <span>{connectionLabel(connectionState)}</span>
-        </div>
+          <PlayerCard
+            name={playerOName}
+            mark="O"
+            subtitle={`${playerMark === 'O' ? 'You · ' : ''}${playerORole}`}
+            active={
+              match.status === 'ACTIVE' && match.currentTurn === match.playerOId
+            }
+            status={playerOOnline ? 'online' : 'offline'}
+          />
+        </section>
 
         {error ? (
           <div className="mt-4">
@@ -551,24 +597,20 @@ export function MultiplayerTicTacToePage() {
         ) : null}
 
         <div
-          className="mt-4 min-h-14 text-center"
+          className="mt-5"
           role="status"
           aria-live="polite"
           aria-atomic="true"
         >
-          <p
-            className={`text-lg font-bold ${
-              isComplete && match.winnerId === player.id
-                ? 'text-emerald-700'
-                : 'text-slate-800'
-            }`}
-          >
-            {statusHeading}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">{statusDetail}</p>
+          <GameStatus
+            tone={statusTone}
+            heading={statusHeading}
+            detail={statusDetail}
+            connection={connectionLabel(connectionState)}
+          />
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5">
           <TicTacToeBoard
             board={match.board}
             disabled={!isMyTurn || isSubmitting}
@@ -579,36 +621,57 @@ export function MultiplayerTicTacToePage() {
 
         {isComplete ? (
           <section
-            className="mt-5 rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm"
+            className="bp-panel bp-result mt-5 rounded-2xl p-5 text-center"
             aria-label="Final result"
           >
-            <h2 className="text-base font-bold text-slate-900">Final result</h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <span
+              className={`bp-badge ${
+                match.winnerId === player.id
+                  ? 'bp-badge-violet'
+                  : match.winnerId
+                    ? ''
+                    : 'bp-badge-cyan'
+              }`}
+            >
+              {match.winnerId
+                ? match.winnerId === player.id
+                  ? 'Victory'
+                  : 'Defeat'
+                : 'Draw'}
+            </span>
+            <h2 className="mt-3 text-xl font-extrabold tracking-[-0.03em] text-[var(--color-bp-text)]">
               {match.winnerId === player.id
                 ? 'You won this round.'
                 : match.winnerId
                   ? 'Your buddy won this round.'
                   : 'This round was a draw.'}
+            </h2>
+            <p className="mt-2 text-sm text-[var(--color-bp-muted)]">
+              {match.winnerId === player.id
+                ? 'Nicely played. Ready to defend your streak?'
+                : match.winnerId
+                  ? 'Good game. The next round is yours to take.'
+                  : 'Evenly matched. One more round?'}
             </p>
             {myResult && opponentResult ? (
-              <p className="mt-1 text-xs text-slate-500">
-                Score: {myResult.score}–{opponentResult.score}
+              <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-bp-subtle)]">
+                Round score: {myResult.score}–{opponentResult.score}
               </p>
             ) : null}
             {rematch.kind === 'requested-by-opponent' ? (
-              <p className="mt-3 text-sm font-semibold text-indigo-700">
+              <p className="mt-4 rounded-xl border border-[rgb(121_87_255/0.24)] bg-[rgb(121_87_255/0.08)] px-4 py-3 text-sm font-semibold text-[#c7b8ff]">
                 Your buddy wants a rematch!
               </p>
             ) : rematch.kind === 'requested-by-me' ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-4 text-sm text-[var(--color-bp-muted)]">
                 Rematch requested. Waiting for your buddy to accept.
               </p>
             ) : rematch.kind === 'starting' ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-4 text-sm text-[var(--color-bp-muted)]">
                 Setting up the rematch…
               </p>
             ) : (
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-4 text-xs text-[var(--color-bp-subtle)]">
                 Ask your buddy for a rematch, or start a new room.
               </p>
             )}
@@ -646,6 +709,7 @@ export function MultiplayerTicTacToePage() {
                 className="w-full"
               >
                 Rematch
+                <span aria-hidden="true">↻</span>
               </Button>
             )
           ) : null}
@@ -653,10 +717,8 @@ export function MultiplayerTicTacToePage() {
           {isComplete || isAbandoned ? (
             <Link
               to="/rooms"
-              className={`inline-flex min-h-11 w-full items-center justify-center rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors duration-150 ${
-                isComplete
-                  ? 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                  : 'bg-indigo-600 text-white hover:bg-indigo-700'
+              className={`bp-button w-full ${
+                isComplete ? 'bp-button-secondary' : 'bp-button-primary'
               }`}
             >
               Play again with a new room

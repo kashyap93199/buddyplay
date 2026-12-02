@@ -1,4 +1,4 @@
-import type { Board } from './engine';
+import type { Board, Mark } from './engine';
 
 type TicTacToeBoardProps = {
   board: Board;
@@ -19,6 +19,12 @@ const cellLabels = [
   'bottom right',
 ];
 
+function markClass(cell: Mark | null): string {
+  if (cell === 'X') return 'bp-cell-x';
+  if (cell === 'O') return 'bp-cell-o';
+  return '';
+}
+
 export function TicTacToeBoard({
   board,
   disabled,
@@ -29,7 +35,7 @@ export function TicTacToeBoard({
     <div
       role="group"
       aria-label="Tic-Tac-Toe board"
-      className="mx-auto grid w-full max-w-sm grid-cols-3 gap-2 rounded-xl bg-slate-200 p-2 sm:gap-3 sm:p-3"
+      className="bp-board"
     >
       {board.map((cell, index) => {
         const isWinningCell = winningLine?.includes(index) ?? false;
@@ -45,17 +51,20 @@ export function TicTacToeBoard({
             }`}
             disabled={disabled || cell !== null}
             onClick={() => onMove(index)}
-            className={`flex aspect-square min-h-20 items-center justify-center rounded-lg border text-4xl font-extrabold transition-colors duration-150 sm:min-h-24 sm:text-5xl ${
-              isWinningCell
-                ? 'border-emerald-500 bg-emerald-100 text-emerald-800'
-                : cell === 'X'
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                  : cell === 'O'
-                    ? 'border-slate-300 bg-white text-slate-700'
-                    : 'border-slate-300 bg-white text-slate-900 hover:border-indigo-400 hover:bg-indigo-50'
-            } disabled:cursor-default`}
+            className={`bp-cell ${markClass(cell)} ${
+              isWinningCell ? 'bp-cell-winning' : ''
+            }`}
           >
-            <span aria-hidden="true">{cell}</span>
+            {cell ? (
+              <span
+                aria-hidden="true"
+                className={`bp-mark ${
+                  cell === 'X' ? 'bp-mark-x' : 'bp-mark-o'
+                }`}
+              >
+                {cell}
+              </span>
+            ) : null}
           </button>
         );
       })}

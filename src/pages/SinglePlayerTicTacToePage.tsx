@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/Button';
+import { GameStatus, PlayerCard } from '../components/PlayerCard';
 import { usePlayer } from '../features/player/usePlayer';
 import {
   chooseBotMove,
@@ -57,86 +58,84 @@ export function SinglePlayerTicTacToePage() {
   }
 
   const status = statusMessage(game, playerName);
+  const isWinner = game.status === 'WON' && game.winner === 'X';
+  const isDefeat = game.status === 'WON' && game.winner === 'O';
+  const statusTone =
+    game.status === 'DRAW'
+      ? 'draw'
+      : isWinner
+        ? 'success'
+        : isDefeat
+          ? 'danger'
+          : 'turn';
+  const statusDetail =
+    game.status === 'IN_PROGRESS'
+      ? isBotThinking
+        ? 'Buddy is choosing an empty square.'
+        : 'Choose any empty square.'
+      : game.status === 'DRAW'
+        ? 'No empty squares left. Start a fresh round.'
+        : isWinner
+          ? 'Three in a row. Nicely played.'
+          : 'Good game. Your next round starts here.';
 
   return (
-    <main className="min-h-dvh bg-slate-50 px-5 py-6 sm:px-8 sm:py-8">
-      <div className="mx-auto w-full max-w-lg">
+    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+      <div className="bp-enter mx-auto w-full max-w-lg">
         <div className="flex items-center justify-between gap-4">
-          <Link
-            to="/play/tic-tac-toe"
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-indigo-700 hover:text-indigo-900"
-          >
-            ← Modes
+          <Link to="/play/tic-tac-toe" className="bp-link">
+            <span aria-hidden="true">←</span>
+            Modes
           </Link>
-          <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
+          <span className="bp-badge bp-badge-violet">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-[var(--color-bp-primary)]"
+            />
             Single Player
           </span>
         </div>
 
-        <header className="mt-3 text-center">
-          <p className="text-sm font-bold text-indigo-600">BuddyPlay</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <header className="mt-5 text-center">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-bp-subtle)]">
+            BuddyPlay
+          </p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Tic-Tac-Toe
           </h1>
         </header>
 
-        <section
-          className="mt-6 grid grid-cols-2 gap-3"
-          aria-label="Players"
-        >
-          <div
-            className={`rounded-xl border p-4 text-center ${
-              game.currentTurn === 'X' && game.status === 'IN_PROGRESS'
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 bg-white'
-            }`}
-          >
-            <p className="truncate text-sm font-semibold text-slate-700">
-              {playerName}
-            </p>
-            <p className="mt-1 text-2xl font-extrabold text-indigo-700">X</p>
-            <p className="mt-1 text-xs text-slate-500">You</p>
-          </div>
-          <div
-            className={`rounded-xl border p-4 text-center ${
-              game.currentTurn === 'O' && game.status === 'IN_PROGRESS'
-                ? 'border-indigo-500 bg-indigo-50'
-                : 'border-slate-200 bg-white'
-            }`}
-          >
-            <p className="truncate text-sm font-semibold text-slate-700">Buddy</p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-700">O</p>
-            <p className="mt-1 text-xs text-slate-500">Computer</p>
-          </div>
+        <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">
+          <PlayerCard
+            name={playerName}
+            mark="X"
+            subtitle="You"
+            active={game.currentTurn === 'X' && game.status === 'IN_PROGRESS'}
+            status="online"
+          />
+          <PlayerCard
+            name="Buddy"
+            mark="O"
+            subtitle="Computer"
+            active={game.currentTurn === 'O' && game.status === 'IN_PROGRESS'}
+            status="neutral"
+          />
         </section>
 
         <div
-          className="mt-5 min-h-12 text-center"
+          className="mt-5"
           role="status"
           aria-live="polite"
           aria-atomic="true"
         >
-          <p
-            className={`text-lg font-bold ${
-              game.status === 'WON'
-                ? game.winner === 'X'
-                  ? 'text-emerald-700'
-                  : 'text-slate-800'
-                : 'text-slate-800'
-            }`}
-          >
-            {status}
-          </p>
-          {game.status === 'IN_PROGRESS' ? (
-            <p className="mt-1 text-sm text-slate-500">
-              {isBotThinking
-                ? 'Buddy is choosing an empty square.'
-                : 'Choose any empty square.'}
-            </p>
-          ) : null}
+          <GameStatus
+            tone={statusTone}
+            heading={status}
+            detail={statusDetail}
+          />
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5">
           <TicTacToeBoard
             board={game.board}
             disabled={game.status !== 'IN_PROGRESS' || game.currentTurn !== 'X'}
@@ -153,6 +152,7 @@ export function SinglePlayerTicTacToePage() {
               className="w-full"
             >
               Play again
+              <span aria-hidden="true">↻</span>
             </Button>
           ) : (
             <Button
@@ -166,7 +166,7 @@ export function SinglePlayerTicTacToePage() {
           )}
           <Link
             to="/play/tic-tac-toe"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50"
+            className="bp-button bp-button-secondary w-full"
           >
             Change mode
           </Link>

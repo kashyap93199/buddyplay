@@ -8,17 +8,20 @@ type AlertProps = {
 };
 
 const toneClasses: Record<AlertTone, string> = {
-  info: 'border-indigo-200 bg-indigo-50 text-indigo-900',
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  warning: 'border-amber-200 bg-amber-50 text-amber-900',
-  error: 'border-red-200 bg-red-50 text-red-800',
+  info: 'border-[rgb(54_200_255/0.22)] bg-[rgb(54_200_255/0.07)] text-[#bceeff]',
+  success:
+    'border-[rgb(74_222_128/0.22)] bg-[rgb(74_222_128/0.07)] text-[#bbf7d0]',
+  warning:
+    'border-[rgb(251_191_36/0.24)] bg-[rgb(251_191_36/0.07)] text-[#fde68a]',
+  error:
+    'border-[rgb(251_113_133/0.24)] bg-[rgb(251_113_133/0.08)] text-[#fecdd3]',
 };
 
 export function Alert({ tone = 'info', children }: AlertProps) {
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-lg border px-4 py-3 text-sm leading-6 ${toneClasses[tone]}`}
+      className={`rounded-xl border px-4 py-3 text-sm leading-6 ${toneClasses[tone]}`}
     >
       {children}
     </div>

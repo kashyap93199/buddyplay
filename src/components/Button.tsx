@@ -10,12 +10,9 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary:
-    'bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-indigo-300',
-  secondary:
-    'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:text-slate-400',
-  danger:
-    'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-300',
+  primary: 'bp-button-primary',
+  secondary: 'bp-button-secondary',
+  danger: 'bp-button-danger',
 };
 
 export function Button({
@@ -33,7 +30,7 @@ export function Button({
       type={type}
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed ${variantClasses[variant]} ${className}`}
+      className={`bp-button ${variantClasses[variant]} ${className}`}
       {...props}
     >
       {isLoading ? (

@@ -44,7 +44,7 @@ const TicTacToeDetailPage = lazy(() =>
 
 function RouteLoading() {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-6">
+    <main className="bp-page flex min-h-dvh items-center justify-center px-6">
       <LoadingState label="Loading…" />
     </main>
   );
