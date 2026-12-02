@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "BuddyPlay — Play with friends. No signup. Just fun.",
+  "description": "BuddyPlay \u2014 Play with friends. No signup. Just fun.",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -12,7 +12,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

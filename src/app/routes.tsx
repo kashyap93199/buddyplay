@@ -1,11 +1,14 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { FoundationPage } from '../pages/FoundationPage';
+import { PlayerSetupPage } from '../pages/PlayerSetupPage';
+import { PlayPlaceholderPage } from '../pages/PlayPlaceholderPage';
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<FoundationPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="/" element={<Navigate to="/setup" replace />} />
+      <Route path="/setup" element={<PlayerSetupPage />} />
+      <Route path="/play" element={<PlayPlaceholderPage />} />
+      <Route path="*" element={<Navigate to="/setup" replace />} />
     </Routes>
   );
 }

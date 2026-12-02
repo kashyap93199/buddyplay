@@ -41,12 +41,13 @@ The development server listens on `0.0.0.0`. Open the local URL printed by Vite.
 ## Verification commands
 
 ```bash
+npm test
 npm run typecheck
 npm run build
 npm run preview
 ```
 
-The production output is written to `dist/`.
+The production output is written to `dist/`. Tests use Node.js 22's built-in test runner and TypeScript stripping, so run `nvm use` before `npm test`.
 
 ## Environment variables
 
@@ -91,7 +92,7 @@ public/
 
 This repository currently contains the verified application foundation only. The temporary foundation route confirms the BuddyPlay brand and build pipeline; it is not the completed landing page or game.
 
-The initial database schema and RLS policies are applied. Player identity UI, screens, game logic, trusted room/game operations, Realtime behavior, and deployment are implemented in subsequent increments. Anonymous Sign-Ins must be enabled in the Supabase dashboard before browser identity testing.
+The initial database schema and RLS policies are applied. The display-name and temporary-identity flow is implemented with reusable form components, validation tests, persistent Supabase sessions, and loading/error states. Anonymous Sign-Ins must be enabled in the Supabase dashboard before live identity testing. Game selection, game logic, trusted room/game operations, Realtime behavior, and deployment remain subsequent increments.
 
 ## Deployment
 
