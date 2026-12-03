@@ -27,6 +27,19 @@ import {
   type Room,
   type RoomMember,
 } from '../features/rooms/index';
+import {
+  mergeLoadedRoom,
+  nextEndSignal,
+  parseRoomRealtimeEvent,
+  startFallbackPolling,
+  type RoomRealtimeSignal,
+} from '../features/rooms/roomRealtime';
+import {
+  attemptLeaveRoom,
+  deriveGameView,
+  mergeLoadedMatch,
+  ROOMS_PATH,
+} from '../features/matches/gameView';
 import { evaluateBoard } from '../games/tic-tac-toe/engine';
 import { TicTacToeBoard } from '../games/tic-tac-toe/TicTacToeBoard';
 import { getSupabaseClient } from '../services/supabase/client';
@@ -98,21 +111,17 @@ export function MultiplayerTicTacToePage() {
   const [rematch, setRematch] = useState<RematchState>({ kind: 'idle' });
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Realtime signal that explains an ended game (room_expired or player_left).
+  // Used only to choose copy and disable controls; the authoritative state is
+  // always the reloaded room and match.
+  const [endSignal, setEndSignal] = useState<RoomRealtimeSignal | null>(null);
 
   const applyMatch = useCallback((nextMatch: Match | null) => {
     if (!nextMatch) {
       setLoadState('missing');
       return;
     }
-    setMatch((current) => {
-      if (
-        current?.id === nextMatch.id &&
-        current.stateVersion > nextMatch.stateVersion
-      ) {
-        return current;
-      }
-      return nextMatch;
-    });
+    setMatch((current) => mergeLoadedMatch(current, nextMatch));
     setLoadState('ready');
     setError(null);
   }, []);
@@ -144,7 +153,7 @@ export function MultiplayerTicTacToePage() {
         loadRoom(roomId),
         loadRoomMembers(roomId),
       ]);
-      setRoom(loadedRoom);
+      setRoom((current) => mergeLoadedRoom(current, loadedRoom));
       setMembers(loadedMembers);
       if (!loadedRoom?.currentMatchId) {
         setLoadState('missing');
@@ -208,16 +217,26 @@ export function MultiplayerTicTacToePage() {
 
     channel
       .on('broadcast', { event: 'room_event' }, ({ payload }) => {
+        // Validate the room ID before acting on any event.
+        const signal = parseRoomRealtimeEvent(payload, roomId);
+        if (signal) {
+          // Duplicate events are harmless: nextEndSignal is idempotent and the
+          // refresh is coalesced by scheduleMatchRefresh.
+          setEndSignal((current) => nextEndSignal(current, signal, player.id));
+          scheduleMatchRefresh();
+          return;
+        }
+
         const event = payload as RealtimeMatchEvent;
         if (
           event.roomId === roomId &&
           (event.type === 'game_started' ||
             event.type === 'move_made' ||
-            event.type === 'game_ended' ||
-            event.type === 'player_left')
+            event.type === 'game_ended')
         ) {
           if (event.type === 'game_started') {
             setRematch({ kind: 'idle' });
+            setEndSignal(null);
           }
           scheduleMatchRefresh();
         } else if (
@@ -252,14 +271,15 @@ export function MultiplayerTicTacToePage() {
       }
     });
 
-    const fallback = window.setInterval(() => {
+    // Fallback polling reloads the room AND the match (see resolveMatch).
+    const stopFallback = startFallbackPolling(() => {
       if (active) void resolveMatch();
     }, fallbackRefreshMs);
 
     return () => {
       active = false;
       window.clearTimeout(refreshTimer);
-      window.clearInterval(fallback);
+      stopFallback();
       void channel.untrack();
       void supabase.removeChannel(channel);
     };
@@ -297,15 +317,22 @@ export function MultiplayerTicTacToePage() {
     [match],
   );
 
+  // Derived from the reloaded room and match plus the realtime signal. Used by
+  // every action so that no control can act on an expired or ended game.
+  function currentView() {
+    if (!match || !player) return null;
+    return deriveGameView({
+      viewerId: player.id,
+      room,
+      match,
+      members,
+      signal: endSignal,
+    });
+  }
+
   async function handleMove(cellIndex: number) {
-    if (
-      !match ||
-      !player ||
-      !playerMark ||
-      match.status !== 'ACTIVE' ||
-      match.currentTurn !== player.id ||
-      isSubmitting
-    ) {
+    const view = currentView();
+    if (!match || !player || !playerMark || isSubmitting || !view?.canMove) {
       return;
     }
 
@@ -340,7 +367,8 @@ export function MultiplayerTicTacToePage() {
   }
 
   async function handleRequestRematch() {
-    if (!match) return;
+    const view = currentView();
+    if (!match || !view?.canRequestRematch) return;
     setError(null);
     setMessage(null);
     setRematch({ kind: 'starting' });
@@ -364,7 +392,8 @@ export function MultiplayerTicTacToePage() {
   }
 
   async function handleAcceptRematch() {
-    if (!match) return;
+    const view = currentView();
+    if (!match || !view?.canRequestRematch) return;
     setError(null);
     setMessage(null);
     setRematch({ kind: 'starting' });
@@ -387,17 +416,14 @@ export function MultiplayerTicTacToePage() {
   async function handleLeave() {
     if (!roomId) return;
     setIsLeaving(true);
-    try {
-      await leaveRoom(roomId);
-      navigate('/rooms', { replace: true });
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'We could not leave the room. Please try again.',
-      );
-      setIsLeaving(false);
+    // Leaving is never blocked by the expired or ended state.
+    const outcome = await attemptLeaveRoom(() => leaveRoom(roomId));
+    if (outcome.ok) {
+      navigate(ROOMS_PATH, { replace: true });
+      return;
     }
+    setError(outcome.message);
+    setIsLeaving(false);
   }
 
   if (isPlayerLoading) {
@@ -449,6 +475,13 @@ export function MultiplayerTicTacToePage() {
           >
             Back to room
           </Button>
+          <Button
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() => navigate(ROOMS_PATH, { replace: true })}
+          >
+            Back to rooms
+          </Button>
         </section>
       </main>
     );
@@ -470,56 +503,34 @@ export function MultiplayerTicTacToePage() {
           <Button className="mt-6 w-full" onClick={() => void resolveMatch()}>
             Try again
           </Button>
+          <Button
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() => navigate(ROOMS_PATH, { replace: true })}
+          >
+            Back to rooms
+          </Button>
         </section>
       </main>
     );
   }
 
-  const isMyTurn =
-    match.status === 'ACTIVE' && match.currentTurn === player.id;
+  const view = deriveGameView({
+    viewerId: player.id,
+    room,
+    match,
+    members,
+    signal: endSignal,
+  });
   const opponentId =
-    playerMark === 'X'
+    view.viewerMark === 'X'
       ? match.playerOId
-      : playerMark === 'O'
+      : view.viewerMark === 'O'
         ? match.playerXId
         : null;
   const myResult = resultForPlayer(results, player.id);
   const opponentResult = resultForPlayer(results, opponentId ?? undefined);
-  const isComplete = match.status === 'COMPLETED';
-  const isAbandoned = match.status === 'ABANDONED';
-
-  let statusHeading = 'Waiting for the round…';
-  let statusDetail = 'The latest board is shown.';
-  let statusTone: 'neutral' | 'turn' | 'success' | 'danger' | 'draw' =
-    'neutral';
-
-  if (isComplete) {
-    if (match.winnerId === player.id) {
-      statusHeading = 'You win!';
-      statusDetail = 'Three in a row. Great game.';
-      statusTone = 'success';
-    } else if (match.winnerId) {
-      statusHeading = 'Buddy wins!';
-      statusDetail = 'Good game. Ready for another round?';
-      statusTone = 'danger';
-    } else {
-      statusHeading = 'It’s a draw!';
-      statusDetail = 'No empty squares left.';
-      statusTone = 'draw';
-    }
-  } else if (isAbandoned) {
-    statusHeading = 'Round ended';
-    statusDetail = 'A player left the room, so this match is over.';
-    statusTone = 'neutral';
-  } else if (isMyTurn) {
-    statusHeading = 'Your turn';
-    statusDetail = 'Choose any empty square.';
-    statusTone = 'turn';
-  } else {
-    statusHeading = 'Buddy’s turn';
-    statusDetail = 'Wait for your buddy to choose a square.';
-    statusTone = 'neutral';
-  }
+  const isComplete = view.isCompleted;
 
   const playerX = members.find((member) => member.playerId === match.playerXId);
   const playerO = members.find((member) => member.playerId === match.playerOId);
@@ -570,7 +581,9 @@ export function MultiplayerTicTacToePage() {
             mark="X"
             subtitle={`${playerMark === 'X' ? 'You · ' : ''}${playerXRole}`}
             active={
-              match.status === 'ACTIVE' && match.currentTurn === match.playerXId
+              !view.roomExpired &&
+              match.status === 'ACTIVE' &&
+              match.currentTurn === match.playerXId
             }
             status={playerXOnline ? 'online' : 'offline'}
           />
@@ -579,7 +592,9 @@ export function MultiplayerTicTacToePage() {
             mark="O"
             subtitle={`${playerMark === 'O' ? 'You · ' : ''}${playerORole}`}
             active={
-              match.status === 'ACTIVE' && match.currentTurn === match.playerOId
+              !view.roomExpired &&
+              match.status === 'ACTIVE' &&
+              match.currentTurn === match.playerOId
             }
             status={playerOOnline ? 'online' : 'offline'}
           />
@@ -603,9 +618,9 @@ export function MultiplayerTicTacToePage() {
           aria-atomic="true"
         >
           <GameStatus
-            tone={statusTone}
-            heading={statusHeading}
-            detail={statusDetail}
+            tone={view.statusTone}
+            heading={view.statusHeading}
+            detail={view.statusDetail}
             connection={connectionLabel(connectionState)}
           />
         </div>
@@ -613,7 +628,7 @@ export function MultiplayerTicTacToePage() {
         <div className="mt-5">
           <TicTacToeBoard
             board={match.board}
-            disabled={!isMyTurn || isSubmitting}
+            disabled={!view.canMove || isSubmitting}
             winningLine={winningLine}
             onMove={(index) => void handleMove(index)}
           />
@@ -653,12 +668,17 @@ export function MultiplayerTicTacToePage() {
                   ? 'Good game. The next round is yours to take.'
                   : 'Evenly matched. One more round?'}
             </p>
+            {view.notice ? (
+              <p className="mt-3 rounded-xl border border-[var(--color-bp-border)] px-4 py-3 text-sm text-[var(--color-bp-muted)]">
+                {view.notice}
+              </p>
+            ) : null}
             {myResult && opponentResult ? (
               <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-bp-subtle)]">
                 Round score: {myResult.score}–{opponentResult.score}
               </p>
             ) : null}
-            {rematch.kind === 'requested-by-opponent' ? (
+            {!view.canRequestRematch ? null : rematch.kind === 'requested-by-opponent' ? (
               <p className="mt-4 rounded-xl border border-[rgb(121_87_255/0.24)] bg-[rgb(121_87_255/0.08)] px-4 py-3 text-sm font-semibold text-[#c7b8ff]">
                 Your buddy wants a rematch!
               </p>
@@ -679,7 +699,7 @@ export function MultiplayerTicTacToePage() {
         ) : null}
 
         <div className="mt-6 space-y-3">
-          {isComplete ? (
+          {view.canRequestRematch ? (
             rematch.kind === 'requested-by-opponent' ? (
               <Button
                 type="button"
@@ -714,9 +734,17 @@ export function MultiplayerTicTacToePage() {
             )
           ) : null}
 
-          {isComplete || isAbandoned ? (
+          {view.primaryAction === 'back-to-rooms' ? (
+            <Button
+              type="button"
+              onClick={() => navigate(ROOMS_PATH, { replace: true })}
+              className="w-full"
+            >
+              Back to rooms
+            </Button>
+          ) : view.primaryAction === 'new-room' ? (
             <Link
-              to="/rooms"
+              to={ROOMS_PATH}
               className={`bp-button w-full ${
                 isComplete ? 'bp-button-secondary' : 'bp-button-primary'
               }`}

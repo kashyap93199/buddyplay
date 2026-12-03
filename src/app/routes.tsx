@@ -8,7 +8,9 @@ import {
   useParams,
 } from 'react-router-dom';
 import { LoadingState } from '../components/LoadingState';
+import { RouteErrorBoundary } from '../components/RouteErrorBoundary';
 import { usePlayer } from '../features/player/usePlayer';
+import { NotFoundPage } from '../pages/NotFoundPage';
 import { PlayerSetupPage } from '../pages/PlayerSetupPage';
 
 const GameSelectionPage = lazy(() =>
@@ -51,7 +53,13 @@ function RouteLoading() {
 }
 
 function LazyPage({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<RouteLoading />}>{children}</Suspense>;
+  const location = useLocation();
+  // Keyed by path so navigating away from a failed screen resets its error state.
+  return (
+    <RouteErrorBoundary key={location.pathname}>
+      <Suspense fallback={<RouteLoading />}>{children}</Suspense>
+    </RouteErrorBoundary>
+  );
 }
 
 function RoomInviteRedirect() {
@@ -120,33 +128,33 @@ export function AppRoutes() {
             </LazyPage>
           }
         />
-              </Route>
-      <Route
-        path="/rooms"
-        element={
-          <LazyPage>
-            <RoomEntryPage />
-          </LazyPage>
-        }
-      />
+        <Route
+          path="/rooms"
+          element={
+            <LazyPage>
+              <RoomEntryPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/rooms/:roomId"
+          element={
+            <LazyPage>
+              <RoomLobbyPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/rooms/:roomId/game"
+          element={
+            <LazyPage>
+              <MultiplayerTicTacToePage />
+            </LazyPage>
+          }
+        />
+      </Route>
       <Route path="/rooms/join/:code" element={<RoomInviteRedirect />} />
-      <Route
-        path="/rooms/:roomId"
-        element={
-          <LazyPage>
-            <RoomLobbyPage />
-          </LazyPage>
-        }
-      />
-      <Route
-        path="/rooms/:roomId/game"
-        element={
-          <LazyPage>
-            <MultiplayerTicTacToePage />
-          </LazyPage>
-        }
-      />
-      <Route path="*" element={<Navigate to="/setup" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

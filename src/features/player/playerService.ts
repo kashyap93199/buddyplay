@@ -183,10 +183,7 @@ async function writePlayerDisplayName(
   const { data, error } = existingPlayer
     ? await supabase
         .from('players')
-        .update({
-          display_name: validName,
-          last_seen_at: new Date().toISOString(),
-        })
+        .update({ display_name: validName })
         .eq('id', userId)
         .select(playerColumns)
         .single<PlayerRow>()
@@ -292,10 +289,7 @@ export async function updatePlayerDisplayName(
 
   const { data, error } = await supabase
     .from('players')
-    .update({
-      display_name: validName,
-      last_seen_at: new Date().toISOString(),
-    })
+    .update({ display_name: validName })
     .eq('id', userId)
     .select(playerColumns)
     .single<PlayerRow>();
@@ -309,21 +303,6 @@ export async function updatePlayerDisplayName(
   }
 
   return toPlayer(data);
-}
-
-export async function touchPlayerLastSeen(playerId: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  const { error } = await supabase
-    .from('players')
-    .update({ last_seen_at: new Date().toISOString() })
-    .eq('id', playerId);
-
-  if (error) {
-    logIdentityFailure('update player activity', error, {
-      hasUserId: Boolean(playerId),
-    });
-    throw new Error('We could not update your player activity.');
-  }
 }
 
 // Room and lobby activity will use this heartbeat in a later approved increment.

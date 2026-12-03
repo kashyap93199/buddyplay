@@ -19,6 +19,10 @@ import {
   type RoomMember,
 } from '../rooms/index';
 import { getSupabaseClient } from '../../services/supabase/client';
+import {
+  mergeLoadedRoom,
+  parseRoomRealtimeEvent,
+} from '../rooms/roomRealtime';
 import { RoomLobbyContext, type RoomLobbyContextValue } from './RoomLobbyContext';
 
 type RoomLobbyProviderProps = {
@@ -26,10 +30,8 @@ type RoomLobbyProviderProps = {
   roomId: string;
 };
 
-type RoomEventPayload = {
-  type?: string;
-  roomId?: string;
-};
+const expiredRoomMessage =
+  'This room has expired. Create a new room to keep playing.';
 
 type PresencePayload = {
   playerId?: string;
@@ -85,7 +87,7 @@ export function RoomLobbyProvider({
         loadRoomMembers(roomId),
       ]);
 
-      setRoom(loadedRoom);
+      setRoom((current) => mergeLoadedRoom(current, loadedRoom));
       setMembers(loadedMembers);
       setError(null);
       return loadedRoom;
@@ -147,8 +149,9 @@ export function RoomLobbyProvider({
 
     channel
       .on('broadcast', { event: 'room_event' }, ({ payload }) => {
-        const event = payload as RoomEventPayload;
-        if (event.roomId === roomId) scheduleRefresh();
+        // Only events for this room trigger a reload. room_expired and
+        // player_left both reload the authoritative room state.
+        if (parseRoomRealtimeEvent(payload, roomId)) scheduleRefresh();
       })
       .on('presence', { event: 'sync' }, syncPresence)
       .on('presence', { event: 'join' }, syncPresence)
@@ -173,34 +176,44 @@ export function RoomLobbyProvider({
       }
     });
 
+    let heartbeatTimer: number | undefined;
+    const stopHeartbeat = () => {
+      window.clearInterval(heartbeatTimer);
+      heartbeatTimer = undefined;
+    };
+
     const heartbeat = () => {
       heartbeatRoom(roomId)
         .then((response) => {
           if (!active || !response.room) return;
-          setRoom(response.room);
+          setRoom((current) => mergeLoadedRoom(current, response.room));
           if (response.room.status === 'EXPIRED') {
-            setError('This room has expired. Create a new room to keep playing.');
+            setError(expiredRoomMessage);
+            // Expired rooms do not come back, so stop polling the heartbeat.
+            stopHeartbeat();
           }
         })
         .catch((cause: unknown) => {
           if (!active) return;
           if (cause instanceof RoomOperationError) {
             if (cause.code === 'ROOM_EXPIRED') {
-              setError('This room has expired. Create a new room to keep playing.');
+              setError(expiredRoomMessage);
+              stopHeartbeat();
             } else if (cause.code === 'NOT_A_MEMBER') {
               setError('You are no longer a member of this room.');
+              stopHeartbeat();
             }
           }
         });
     };
 
     heartbeat();
-    const heartbeatTimer = window.setInterval(heartbeat, heartbeatIntervalMs);
+    heartbeatTimer = window.setInterval(heartbeat, heartbeatIntervalMs);
 
     return () => {
       active = false;
       window.clearTimeout(syncTimer);
-      window.clearInterval(heartbeatTimer);
+      stopHeartbeat();
       channelRef.current = null;
       void channel.untrack();
       void supabase.removeChannel(channel);

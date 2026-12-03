@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../../services/supabase/client';
+import { isAcceptableRoomResponse } from './roomResponse';
 import {
   RoomOperationError,
   type Room,
@@ -65,7 +66,7 @@ export async function performRoomOperation(
   );
 
   if (!error) {
-    if (!data || data.ok !== true || !data.room) {
+    if (!isAcceptableRoomResponse(data, input.action)) {
       throw new RoomOperationError(
         'ROOM_OPERATION_FAILED',
         'We could not update the room. Please try again.',

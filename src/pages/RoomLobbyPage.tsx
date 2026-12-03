@@ -306,6 +306,15 @@ function LobbyContent() {
         </section>
 
         <div className="mt-5 space-y-3">
+          {room.status === 'EXPIRED' ? (
+            <Button
+              type="button"
+              onClick={() => navigate('/rooms', { replace: true })}
+              className="w-full"
+            >
+              Back to rooms
+            </Button>
+          ) : null}
           {isHost ? (
             <Button
               type="button"

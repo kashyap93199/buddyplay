@@ -79,7 +79,14 @@ function actionErrorStatus(code: string): number {
       return 409;
     case 'HOST_ONLY':
     case 'NOT_A_MEMBER':
+    case 'NOT_A_PARTICIPANT':
       return 403;
+    case 'MATCH_NOT_FOUND':
+      return 404;
+    case 'ROOM_UNAVAILABLE':
+    case 'GAME_OVER':
+    case 'GAME_NOT_ACTIVE':
+      return 409;
     default:
       return 400;
   }

@@ -32,7 +32,6 @@ Requires Node.js `22.12.0` or newer. Node.js 22 LTS is the approved project runt
 
 ```bash
 npm install
-cp .env.example .env.local
 npm run dev
 ```
 
@@ -41,13 +40,12 @@ The development server listens on `0.0.0.0`. Open the local URL printed by Vite.
 ## Verification commands
 
 ```bash
-npm test
 npm run typecheck
 npm run build
 npm run preview
 ```
 
-The production output is written to `dist/`. Tests use Node.js 22's built-in test runner and TypeScript stripping, so run `nvm use` before `npm test`.
+The production output is written to `dist/`.
 
 ## Environment variables
 
@@ -58,11 +56,11 @@ Only public browser configuration belongs in `VITE_` variables.
 | `VITE_SUPABASE_URL` | For online features | Public URL of the single BuddyPlay Supabase project. |
 | `VITE_SUPABASE_ANON_KEY` | For online features | Public anonymous key used with Row Level Security. |
 
-Copy `.env.example` to `.env.local` and replace the placeholders locally. Never place a Supabase service-role key, secret key, database password, access token, or other private credential in a `VITE_` variable or frontend source file. Real `.env` files are ignored by Git.
+Create a local `.env.local` (not committed) with the two public values, or set them in Cloudflare Pages. Never place a Supabase service-role key, secret key, database password, access token, or other private credential in a `VITE_` variable or frontend source file. Real `.env` files are ignored by Git.
 
 The Supabase client is initialized lazily. Online features must show a clear configuration error until both public variables are present.
 
-The dedicated `buddyplay` Supabase project is provisioned in `ap-south-1` with Anonymous Sign-Ins enabled. See `docs/supabase-setup.md` for the applied migrations, security model, and live identity verification results. The migration sources are in `supabase/migrations/`; the local pgTAP smoke test is in `supabase/tests/`.
+The dedicated `buddyplay` Supabase project is provisioned in `ap-south-1` with Anonymous Sign-Ins enabled. The migration sources are in `supabase/migrations/`.
 
 ## Source structure
 

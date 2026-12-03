@@ -4,7 +4,6 @@ import { PlayerContext, type PlayerContextValue } from './PlayerContext';
 import {
   createTemporaryPlayer,
   loadCurrentPlayer,
-  touchPlayerLastSeen,
   updatePlayerDisplayName,
 } from './playerService';
 import type { Player } from './types';
