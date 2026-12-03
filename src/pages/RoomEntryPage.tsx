@@ -8,12 +8,19 @@ import { LoadingState } from '../components/LoadingState';
 import { usePlayer } from '../features/player/usePlayer';
 import { createRoom, joinRoom, RoomOperationError } from '../features/rooms';
 import type { GameId } from '../features/rooms/types';
+import { gameTitle } from '../features/matches/gameMeta';
 import {
   isValidRoomCode,
   sanitizeRoomCodeInput,
 } from '../features/rooms/validation';
 
-const playableGames: readonly GameId[] = ['tic-tac-toe', 'connect-four'];
+const playableGames: readonly GameId[] = [
+  'tic-tac-toe',
+  'connect-four',
+  'memory-match',
+  'dots-and-boxes',
+  'stone-paper-scissors',
+];
 
 export function RoomEntryPage() {
   const { player, isLoading } = usePlayer();
@@ -180,7 +187,7 @@ export function RoomEntryPage() {
               onClick={handleCreate}
               className="mt-4 w-full"
             >
-              {roomGame === 'connect-four' ? 'Create a Connect Four room' : 'Create a room'}
+              {roomGame === 'tic-tac-toe' ? 'Create a room' : `Create a ${gameTitle(roomGame)} room`}
               <span aria-hidden="true">→</span>
             </Button>
           </div>

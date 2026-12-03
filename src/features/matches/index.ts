@@ -10,6 +10,7 @@ export {
 export {
   MatchOperationError,
   type Match,
+  type MatchMove,
   type MatchResult,
   type MatchResultValue,
   type MatchStatus,

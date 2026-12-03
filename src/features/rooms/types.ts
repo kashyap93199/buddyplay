@@ -1,5 +1,10 @@
 // Games that can be played in a room. Must match the games table in the database.
-export type GameId = 'tic-tac-toe' | 'connect-four';
+export type GameId =
+  | 'tic-tac-toe'
+  | 'connect-four'
+  | 'memory-match'
+  | 'dots-and-boxes'
+  | 'stone-paper-scissors';
 
 export type RoomStatus =
   | 'CREATED'

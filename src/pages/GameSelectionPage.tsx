@@ -1,6 +1,11 @@
 import { Link } from 'react-router-dom';
 import { BuddyPlayLogo, TicTacToeArt } from '../components/BuddyPlayLogo';
 import { ConnectFourArt } from '../games/connect-four/ConnectFourArt';
+import {
+  DotsAndBoxesArt,
+  MemoryMatchArt,
+  StonePaperScissorsArt,
+} from '../components/NewGameArt';
 import { SectionHeading } from '../components/PlayerCard';
 import { usePlayer } from '../features/player/usePlayer';
 
@@ -30,6 +35,30 @@ const gameCatalog: readonly GameCatalogEntry[] = [
     path: '/play/connect-four',
     available: true,
   },
+  {
+    id: 'memory-match',
+    title: 'Memory Match',
+    description: 'Find the pairs. Remember where they were.',
+    modes: ['Solo', 'Multiplayer'],
+    path: '/play/memory-match',
+    available: true,
+  },
+  {
+    id: 'dots-and-boxes',
+    title: 'Dots & Boxes',
+    description: 'Draw lines, close boxes, keep the turn.',
+    modes: ['Solo', 'Multiplayer'],
+    path: '/play/dots-and-boxes',
+    available: true,
+  },
+  {
+    id: 'stone-paper-scissors',
+    title: 'Stone Paper Scissors',
+    description: 'Best of five. Read your buddy, pick first to three.',
+    modes: ['Solo', 'Multiplayer'],
+    path: '/play/stone-paper-scissors',
+    available: true,
+  },
 ];
 
 const comingSoonGames = [
@@ -53,6 +82,15 @@ function GameArt({
   }
   if (gameId === 'connect-four') {
     return <ConnectFourArt className={className} />;
+  }
+  if (gameId === 'memory-match') {
+    return <MemoryMatchArt className={className} />;
+  }
+  if (gameId === 'dots-and-boxes') {
+    return <DotsAndBoxesArt className={className} />;
+  }
+  if (gameId === 'stone-paper-scissors') {
+    return <StonePaperScissorsArt className={className} />;
   }
   return null;
 }

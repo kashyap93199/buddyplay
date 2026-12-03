@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { GameStatus, PlayerCard } from '../components/PlayerCard';
 import { VictoryCelebration } from '../components/VictoryCelebration';
+import { MatchResultDialog } from '../components/MatchResultDialog';
 import { usePlayer } from '../features/player/usePlayer';
 import {
   chooseBotColumn,
@@ -17,6 +18,7 @@ const botDelayMs = 450;
 export function SinglePlayerConnectFourPage() {
   const { player } = usePlayer();
   const [game, setGame] = useState<GameState>(() => createInitialGame());
+  const [resultDismissed, setResultDismissed] = useState(false);
   const playerName = player?.displayName ?? 'You';
   const isBotThinking = game.status === 'IN_PROGRESS' && game.currentTurn === 'Y';
 
@@ -52,6 +54,12 @@ export function SinglePlayerConnectFourPage() {
   const youWon = game.status === 'WON' && game.winner === 'R';
   const buddyWon = game.status === 'WON' && game.winner === 'Y';
   const winnerName = youWon ? playerName : buddyWon ? 'Buddy' : null;
+  const showResult = isOver && !resultDismissed;
+
+  function startNewRound() {
+    setResultDismissed(false);
+    setGame(createInitialGame());
+  }
 
   const statusHeading = isOver
     ? ''
@@ -126,30 +134,15 @@ export function SinglePlayerConnectFourPage() {
           />
         </div>
 
-        {isOver ? (
-          <VictoryCelebration
-            winnerName={winnerName}
-            isViewerWinner={youWon}
-            accent="rose"
-            subtitle={
-              youWon
-                ? 'Four in a row. Nicely played.'
-                : buddyWon
-                  ? 'Buddy got four in a row this time.'
-                  : 'The board is full. Evenly matched.'
-            }
-          />
-        ) : null}
-
         <div className="mt-6 space-y-3">
           {isOver ? (
             <Button
               type="button"
-              onClick={() => setGame(createInitialGame())}
+              variant="secondary"
+              onClick={() => setResultDismissed(false)}
               className="w-full"
             >
-              Play again
-              <span aria-hidden="true">↻</span>
+              See result
             </Button>
           ) : (
             <Button
@@ -165,6 +158,42 @@ export function SinglePlayerConnectFourPage() {
             Change mode
           </Link>
         </div>
+
+        <MatchResultDialog
+          open={showResult}
+          label="Round result"
+          onClose={() => setResultDismissed(true)}
+        >
+          <VictoryCelebration
+            winnerName={winnerName}
+            isViewerWinner={youWon}
+            accent="rose"
+            subtitle={
+              youWon
+                ? 'Four in a row. Nicely played.'
+                : buddyWon
+                  ? 'Buddy got four in a row this time.'
+                  : 'The board is full. Evenly matched.'
+            }
+          />
+          <div className="mt-5 space-y-3">
+            <Button type="button" onClick={startNewRound} className="w-full">
+              Play again
+              <span aria-hidden="true">↻</span>
+            </Button>
+            <Link to="/play/connect-four" className="bp-button bp-button-secondary w-full">
+              Change mode
+            </Link>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setResultDismissed(true)}
+              className="w-full"
+            >
+              View board
+            </Button>
+          </div>
+        </MatchResultDialog>
       </div>
     </main>
   );

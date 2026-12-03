@@ -1,9 +1,20 @@
 import type { ReactNode } from 'react';
 
-// X and O for tic-tac-toe; R (red) and Y (yellow) for Connect Four.
-export type PlayerMark = 'X' | 'O' | 'R' | 'Y';
+// X and O for tic-tac-toe; R (red) and Y (yellow) for Connect Four; P1 and P2
+// for the newer games, which use the game's accent colour for P1.
+export type PlayerMark = 'X' | 'O' | 'R' | 'Y' | 'P1' | 'P2';
+export type PlayerAccent = 'violet' | 'teal' | 'orange' | 'rose';
 
-function markTextClass(mark: PlayerMark): string {
+const accentTextClass: Record<PlayerAccent, string> = {
+  violet: 'text-[#a78bfa] drop-shadow-[0_0_14px_rgb(121_87_255/0.25)]',
+  teal: 'text-[#2dd4bf] drop-shadow-[0_0_14px_rgb(45_212_191/0.3)]',
+  orange: 'text-[#fb923c] drop-shadow-[0_0_14px_rgb(251_146_60/0.3)]',
+  rose: 'text-[#ff5d6c] drop-shadow-[0_0_14px_rgb(255_61_90/0.3)]',
+};
+
+function markTextClass(mark: PlayerMark, accent?: PlayerAccent): string {
+  if (mark === 'P1' && accent) return accentTextClass[accent];
+  if (mark === 'P2') return 'text-[#fbbf24] drop-shadow-[0_0_14px_rgb(251_191_36/0.3)]';
   switch (mark) {
     case 'X':
       return 'text-[#a78bfa] drop-shadow-[0_0_14px_rgb(121_87_255/0.25)]';
@@ -24,6 +35,7 @@ type PlayerCardProps = {
   status?: 'online' | 'offline' | 'neutral';
   align?: 'left' | 'center';
   trailing?: ReactNode;
+  accent?: PlayerAccent;
 };
 
 export function PlayerCard({
@@ -34,6 +46,7 @@ export function PlayerCard({
   status = 'neutral',
   align = 'left',
   trailing,
+  accent,
 }: PlayerCardProps) {
   const initial = Array.from(name.trim())[0]?.toUpperCase() ?? 'B';
 
@@ -98,6 +111,7 @@ export function PlayerCard({
           aria-hidden="true"
           className={`shrink-0 text-3xl font-extrabold sm:text-4xl ${markTextClass(
             mark,
+            accent,
           )} ${align === 'center' ? 'absolute left-4 top-4 text-2xl' : ''}`}
         >
           {mark}

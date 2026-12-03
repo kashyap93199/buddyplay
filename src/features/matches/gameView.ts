@@ -38,6 +38,63 @@ export type GameView = {
 
 export const ROOMS_PATH = '/rooms';
 
+type GameCopy = {
+  win: [string, string];
+  lose: [string, string];
+  draw: [string, string];
+  yourTurn: [string, string];
+  waiting: [string, string];
+};
+
+// Tic-tac-toe wording is unchanged. Each new game has its own words.
+const COPY: Record<Match['gameId'], GameCopy> = {
+  'tic-tac-toe': {
+    win: ['You win!', 'Three in a row. Great game.'],
+    lose: ['Buddy wins!', 'Good game. Ready for another round?'],
+    draw: ['It’s a draw!', 'No empty squares left.'],
+    yourTurn: ['Your turn', 'Choose any empty square.'],
+    waiting: ['Buddy’s turn', 'Wait for your buddy to choose a square.'],
+  },
+  'connect-four': {
+    win: ['You win!', 'Four in a row. Nicely played.'],
+    lose: ['Buddy wins!', 'Good game. Ready for another round?'],
+    draw: ['It’s a draw!', 'The board is full. Evenly matched.'],
+    yourTurn: ['Your turn', 'Drop a disc in any column that is not full.'],
+    waiting: ['Buddy’s turn', 'Wait for your buddy to drop a disc.'],
+  },
+  'memory-match': {
+    win: ['You win!', 'You found more pairs. Nicely remembered.'],
+    lose: ['Buddy wins!', 'Buddy found more pairs this time.'],
+    draw: ['It’s a draw!', 'Equal pairs. Evenly matched.'],
+    yourTurn: ['Your turn', 'Flip any face-down card.'],
+    waiting: ['Buddy’s turn', 'Wait for your buddy to flip a card.'],
+  },
+  'dots-and-boxes': {
+    win: ['You win!', 'You claimed more boxes. Sharp lines.'],
+    lose: ['Buddy wins!', 'Buddy claimed more boxes this time.'],
+    draw: ['It’s a draw!', 'Equal boxes. Evenly matched.'],
+    yourTurn: ['Your turn', 'Draw a line. Finish a box to keep your turn.'],
+    waiting: ['Buddy’s turn', 'Wait for your buddy to draw a line.'],
+  },
+  'stone-paper-scissors': {
+    win: ['You win the match!', 'First to three round wins.'],
+    lose: ['Buddy wins!', 'Buddy reached three round wins first.'],
+    draw: ['It’s a draw!', 'The match ended evenly.'],
+    yourTurn: ['Your pick', 'Choose stone, paper, or scissors.'],
+    waiting: ['Waiting for your buddy', 'Your pick is locked in.'],
+  },
+};
+
+// Whether this viewer may act now. Stone Paper Scissors is simultaneous: both
+// players pick, and a seat may act until its own pick is in.
+function canViewerAct(match: Match, viewerId: string, viewerMark: 'X' | 'O' | null): boolean {
+  if (match.gameId === 'stone-paper-scissors') {
+    if (viewerMark === null || match.status !== 'ACTIVE') return false;
+    return !match.board.pending[viewerMark === 'X' ? 'P1' : 'P2'];
+  }
+  return match.currentTurn === viewerId;
+}
+
 function viewerMarkFor(match: Match, viewerId: string): 'X' | 'O' | null {
   if (match.playerXId === viewerId) return 'X';
   if (match.playerOId === viewerId) return 'O';
@@ -104,7 +161,8 @@ export function deriveGameView(input: GameViewInput): GameView {
     !ended &&
     !roomExpired &&
     match.status === 'ACTIVE' &&
-    match.currentTurn === viewerId;
+    canViewerAct(match, viewerId, viewerMark);
+  const copy = COPY[match.gameId];
 
   const canMove = isMyTurn && viewerMark !== null;
   const canRequestRematch = isCompleted && !roomExpired;
@@ -123,16 +181,13 @@ export function deriveGameView(input: GameViewInput): GameView {
 
   if (isCompleted) {
     if (match.winnerId === viewerId) {
-      statusHeading = 'You win!';
-      statusDetail = 'Three in a row. Great game.';
+      [statusHeading, statusDetail] = copy.win;
       statusTone = 'success';
     } else if (match.winnerId) {
-      statusHeading = 'Buddy wins!';
-      statusDetail = 'Good game. Ready for another round?';
+      [statusHeading, statusDetail] = copy.lose;
       statusTone = 'danger';
     } else {
-      statusHeading = 'It’s a draw!';
-      statusDetail = 'No empty squares left.';
+      [statusHeading, statusDetail] = copy.draw;
       statusTone = 'draw';
     }
     if (roomExpired) {
@@ -155,12 +210,10 @@ export function deriveGameView(input: GameViewInput): GameView {
       statusDetail = 'This match has ended.';
     }
   } else if (isMyTurn) {
-    statusHeading = 'Your turn';
-    statusDetail = 'Choose any empty square.';
+    [statusHeading, statusDetail] = copy.yourTurn;
     statusTone = 'turn';
   } else {
-    statusHeading = 'Buddy’s turn';
-    statusDetail = 'Wait for your buddy to choose a square.';
+    [statusHeading, statusDetail] = copy.waiting;
     statusTone = 'neutral';
   }
 

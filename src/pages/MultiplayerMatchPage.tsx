@@ -10,6 +10,7 @@ import {
   PlayerCard,
 } from '../components/PlayerCard';
 import { usePlayer } from '../features/player/usePlayer';
+import type { MatchMove } from '../features/matches/types';
 import {
   acceptMatchRematch,
   loadMatch,
@@ -43,8 +44,13 @@ import {
 import { evaluateBoard } from '../games/tic-tac-toe/engine';
 import { TicTacToeBoard } from '../games/tic-tac-toe/TicTacToeBoard';
 import { findWinningLine } from '../games/connect-four/engine';
+import { MemoryBoard } from '../games/memory-match/MemoryBoard';
+import { DotsBoard } from '../games/dots-and-boxes/DotsBoard';
+import { SpsPanel } from '../games/stone-paper-scissors/SpsPanel';
+import { GAME_META } from '../features/matches/gameMeta';
 import { ConnectFourBoard } from '../games/connect-four/ConnectFourBoard';
 import { VictoryCelebration } from '../components/VictoryCelebration';
+import { MatchResultDialog } from '../components/MatchResultDialog';
 import { getSupabaseClient } from '../services/supabase/client';
 
 type RealtimeMatchEvent = {
@@ -113,6 +119,8 @@ export function MultiplayerMatchPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
   const [rematch, setRematch] = useState<RematchState>({ kind: 'idle' });
+  // Result popup: the key is the match and version, so a new match shows its own popup.
+  const [dismissedResultKey, setDismissedResultKey] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Realtime signal that explains an ended game (room_expired or player_left).
@@ -316,11 +324,12 @@ export function MultiplayerMatchPage() {
     return null;
   }, [match, player]);
 
+  // Only the two line-based games highlight a winning line. The others have none.
   const winningLine = useMemo(() => {
     if (!match) return null;
-    return match.gameId === 'connect-four'
-      ? findWinningLine(match.board)
-      : evaluateBoard(match.board).winningLine;
+    if (match.gameId === 'connect-four') return findWinningLine(match.board);
+    if (match.gameId === 'tic-tac-toe') return evaluateBoard(match.board).winningLine;
+    return null;
   }, [match]);
 
   // Derived from the reloaded room and match plus the realtime signal. Used by
@@ -336,7 +345,8 @@ export function MultiplayerMatchPage() {
     });
   }
 
-  async function handleMove(cellIndex: number) {
+  // One path for every game. Board games send a cell; Stone Paper Scissors sends a pick.
+  async function submitMove(move: MatchMove) {
     const view = currentView();
     if (!match || !player || !playerMark || isSubmitting || !view?.canMove) {
       return;
@@ -349,7 +359,7 @@ export function MultiplayerMatchPage() {
     try {
       const updatedMatch = await makeMatchMove(
         match.id,
-        cellIndex,
+        move,
         match.stateVersion,
       );
       setMatch(updatedMatch);
@@ -521,10 +531,19 @@ export function MultiplayerMatchPage() {
     );
   }
 
-  const isConnectFour = match.gameId === 'connect-four';
-  const gameTitle = isConnectFour ? 'Connect Four' : 'Tic-Tac-Toe';
-  const firstMark = isConnectFour ? 'R' : 'X';
-  const secondMark = isConnectFour ? 'Y' : 'O';
+  const meta = GAME_META[match.gameId];
+  const gameTitle = meta.title;
+  const isSps = match.gameId === 'stone-paper-scissors';
+  const isSeatGame = match.gameId === 'memory-match' || match.gameId === 'dots-and-boxes';
+  const firstMark = isSeatGame || isSps ? 'P1' : match.gameId === 'connect-four' ? 'R' : 'X';
+  const secondMark = isSeatGame || isSps ? 'P2' : match.gameId === 'connect-four' ? 'Y' : 'O';
+  // Stone Paper Scissors is simultaneous, so a seat is "active" until it has picked.
+  const xActive = isSps
+    ? match.board.pending.P1 === false
+    : match.currentTurn === match.playerXId;
+  const oActive = isSps
+    ? match.board.pending.P2 === false
+    : match.currentTurn === match.playerOId;
 
   const view = deriveGameView({
     viewerId: player.id,
@@ -542,6 +561,8 @@ export function MultiplayerMatchPage() {
   const myResult = resultForPlayer(results, player.id);
   const opponentResult = resultForPlayer(results, opponentId ?? undefined);
   const isComplete = view.isCompleted;
+  const resultKey = `${match.id}:${match.stateVersion}`;
+  const showResult = isComplete && dismissedResultKey !== resultKey;
 
   const playerX = members.find((member) => member.playerId === match.playerXId);
   const playerO = members.find((member) => member.playerId === match.playerOId);
@@ -563,6 +584,62 @@ export function MultiplayerMatchPage() {
   const playerOOnline =
     connectionState === 'live' &&
     (onlinePlayerIds.has(match.playerOId) || match.playerOId === player.id);
+
+  const opponentDisplayName = playerMark === 'X' ? playerOName : playerXName;
+  const boardDisabled = !view.canMove || isSubmitting;
+
+  // The board follows match.gameId. Every board sends its move through submitMove.
+  const renderBoard = () => {
+    switch (match.gameId) {
+      case 'connect-four':
+        return (
+          <ConnectFourBoard
+            board={match.board}
+            disabled={boardDisabled}
+            winningLine={winningLine}
+            onMove={(column) => void submitMove({ cellIndex: column })}
+          />
+        );
+      case 'tic-tac-toe':
+        return (
+          <TicTacToeBoard
+            board={match.board}
+            disabled={boardDisabled}
+            winningLine={winningLine}
+            onMove={(index) => void submitMove({ cellIndex: index })}
+          />
+        );
+      case 'memory-match':
+        return (
+          <MemoryBoard
+            symbols={match.board.symbols}
+            matched={match.board.matched}
+            disabled={boardDisabled}
+            onFlip={(index) => void submitMove({ cellIndex: index })}
+          />
+        );
+      case 'dots-and-boxes':
+        return (
+          <DotsBoard
+            lines={match.board.lines}
+            owners={match.board.owners}
+            disabled={boardDisabled}
+            onLine={(line) => void submitMove({ cellIndex: line })}
+          />
+        );
+      case 'stone-paper-scissors':
+        return (
+          <SpsPanel
+            board={match.board}
+            viewerSeat={view.viewerMark === 'O' ? 'P2' : 'P1'}
+            viewerName={player.displayName}
+            opponentName={opponentDisplayName}
+            disabled={boardDisabled}
+            onChoose={(choice) => void submitMove({ choice })}
+          />
+        );
+    }
+  };
 
   return (
     <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
@@ -597,22 +674,15 @@ export function MultiplayerMatchPage() {
             name={playerXName}
             mark={firstMark}
             subtitle={`${playerMark === 'X' ? 'You · ' : ''}${playerXRole}`}
-            active={
-              !view.roomExpired &&
-              match.status === 'ACTIVE' &&
-              match.currentTurn === match.playerXId
-            }
+            accent={meta.accent}
+            active={!view.roomExpired && match.status === 'ACTIVE' && xActive}
             status={playerXOnline ? 'online' : 'offline'}
           />
           <PlayerCard
             name={playerOName}
             mark={secondMark}
             subtitle={`${playerMark === 'O' ? 'You · ' : ''}${playerORole}`}
-            active={
-              !view.roomExpired &&
-              match.status === 'ACTIVE' &&
-              match.currentTurn === match.playerOId
-            }
+            active={!view.roomExpired && match.status === 'ACTIVE' && oActive}
             status={playerOOnline ? 'online' : 'offline'}
           />
         </section>
@@ -643,29 +713,58 @@ export function MultiplayerMatchPage() {
         </div>
 
         <div className="mt-5">
-          {match.gameId === 'connect-four' ? (
-            <ConnectFourBoard
-              board={match.board}
-              disabled={!view.canMove || isSubmitting}
-              winningLine={winningLine}
-              onMove={(column) => void handleMove(column)}
-            />
-          ) : (
-            <TicTacToeBoard
-              board={match.board}
-              disabled={!view.canMove || isSubmitting}
-              winningLine={winningLine}
-              onMove={(index) => void handleMove(index)}
-            />
-          )}
+          {renderBoard()}
         </div>
 
-        {isComplete ? (
-          <section className="mt-5 text-center" aria-label="Round details">
+        {isComplete && !showResult ? (
+          <div className="mt-5 flex justify-center">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDismissedResultKey(null)}
+            >
+              See result
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="mt-6 space-y-3">
+          {/* Ended without a result popup (room expired or opponent left). */}
+          {!isComplete && view.primaryAction === 'back-to-rooms' ? (
+            <Button
+              type="button"
+              onClick={() => navigate(ROOMS_PATH, { replace: true })}
+              className="w-full"
+            >
+              Back to rooms
+            </Button>
+          ) : !isComplete && view.primaryAction === 'new-room' ? (
+            <Link to={ROOMS_PATH} className="bp-button bp-button-primary w-full">
+              Play again with a new room
+            </Link>
+          ) : null}
+          <Button
+            type="button"
+            variant="secondary"
+            isLoading={isLeaving}
+            loadingLabel="Leaving…"
+            onClick={() => void handleLeave()}
+            className="w-full"
+          >
+            Leave Room
+          </Button>
+        </div>
+
+        <MatchResultDialog
+          open={showResult}
+          label="Round result"
+          onClose={() => setDismissedResultKey(resultKey)}
+        >
+          <section className="text-center" aria-label="Round details">
             <VictoryCelebration
               winnerName={winnerDisplayName}
               isViewerWinner={match.winnerId === player.id}
-              accent={isConnectFour ? 'rose' : 'violet'}
+              accent={meta.accent}
               subtitle={
                 match.winnerId === player.id
                   ? 'Nicely played. Ready to defend your streak?'
@@ -702,73 +801,70 @@ export function MultiplayerMatchPage() {
               </p>
             )}
           </section>
-        ) : null}
 
-        <div className="mt-6 space-y-3">
-          {view.canRequestRematch ? (
-            rematch.kind === 'requested-by-opponent' ? (
-              <Button
-                type="button"
-                isLoading={false}
-                onClick={() => void handleAcceptRematch()}
-                className="w-full"
-              >
-                Accept Rematch
-              </Button>
-            ) : rematch.kind === 'requested-by-me' ? (
-              <Button type="button" disabled className="w-full">
-                Waiting for Buddy…
-              </Button>
-            ) : rematch.kind === 'starting' ? (
-              <Button
-                type="button"
-                isLoading
-                loadingLabel="Setting up…"
-                className="w-full"
-              >
-                Rematch
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                onClick={() => void handleRequestRematch()}
-                className="w-full"
-              >
-                Rematch
-                <span aria-hidden="true">↻</span>
-              </Button>
-            )
-          ) : null}
+          <div className="mt-5 space-y-3">
+            {view.canRequestRematch ? (
+              rematch.kind === 'requested-by-opponent' ? (
+                <Button
+                  type="button"
+                  isLoading={false}
+                  onClick={() => void handleAcceptRematch()}
+                  className="w-full"
+                >
+                  Accept Rematch
+                </Button>
+              ) : rematch.kind === 'requested-by-me' ? (
+                <Button type="button" disabled className="w-full">
+                  Waiting for Buddy…
+                </Button>
+              ) : rematch.kind === 'starting' ? (
+                <Button
+                  type="button"
+                  isLoading
+                  loadingLabel="Setting up…"
+                  className="w-full"
+                >
+                  Rematch
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={() => void handleRequestRematch()}
+                  className="w-full"
+                >
+                  Rematch
+                  <span aria-hidden="true">↻</span>
+                </Button>
+              )
+            ) : null}
 
-          {view.primaryAction === 'back-to-rooms' ? (
+            {view.primaryAction === 'back-to-rooms' ? (
+              <Button
+                type="button"
+                onClick={() => navigate(ROOMS_PATH, { replace: true })}
+                className="w-full"
+              >
+                Back to rooms
+              </Button>
+            ) : view.primaryAction === 'new-room' ? (
+              <Link
+                to={ROOMS_PATH}
+                className="bp-button bp-button-secondary w-full"
+              >
+                Play again with a new room
+              </Link>
+            ) : null}
+
             <Button
               type="button"
-              onClick={() => navigate(ROOMS_PATH, { replace: true })}
+              variant="secondary"
+              onClick={() => setDismissedResultKey(resultKey)}
               className="w-full"
             >
-              Back to rooms
+              View board
             </Button>
-          ) : view.primaryAction === 'new-room' ? (
-            <Link
-              to={ROOMS_PATH}
-              className={`bp-button w-full ${
-                isComplete ? 'bp-button-secondary' : 'bp-button-primary'
-              }`}
-            >
-              Play again with a new room
-            </Link>
-          ) : null}
-          <Button
-            type="button"
-            variant="secondary"
-            isLoading={isLeaving}
-            loadingLabel="Leaving…"
-            onClick={() => void handleLeave()}
-            className="w-full"
-          >
-            Leave Room
-          </Button>
-        </div>
+          </div>
+        </MatchResultDialog>
       </div>
     </main>
   );

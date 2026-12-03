@@ -72,23 +72,27 @@ export function BuddyPlayMark({ className = '' }: { className?: string }) {
   );
 }
 
+// Wordmark logo: "BuddyPlay" in large type, with the "Play" half in a gradient.
+// Used on every page header, replacing the X-O mark.
 export function BuddyPlayLogo({
   compact = false,
   className = '',
 }: BuddyPlayLogoProps) {
   return (
-    <span className={`inline-flex items-center gap-3 ${className}`}>
-      <BuddyPlayMark className={compact ? 'size-8' : 'size-10'} />
-      <span className="text-left">
-        <span className="block text-sm font-extrabold tracking-[-0.02em] text-[var(--color-bp-text)] sm:text-base">
-          BuddyPlay
-        </span>
-        {!compact ? (
-          <span className="mt-0.5 block text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-[var(--color-bp-subtle)]">
-            Play together
-          </span>
-        ) : null}
+    <span className={`inline-flex flex-col items-start ${className}`}>
+      <span
+        className={`font-extrabold leading-none tracking-[-0.045em] ${
+          compact ? 'text-xl' : 'text-3xl sm:text-4xl'
+        }`}
+      >
+        <span className="text-[var(--color-bp-text)]">Buddy</span>
+        <span className="bp-wordmark-play">Play</span>
       </span>
+      {!compact ? (
+        <span className="mt-1.5 text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-[var(--color-bp-subtle)]">
+          Play together
+        </span>
+      ) : null}
     </span>
   );
 }

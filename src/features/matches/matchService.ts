@@ -2,10 +2,14 @@ import { getSupabaseClient } from '../../services/supabase/client';
 import {
   MatchOperationError,
   type ConnectFourMatch,
+  type DotsMatch,
   type Match,
+  type MatchMove,
   type MatchResult,
   type MatchResultValue,
   type MatchStatus,
+  type MemoryMatch,
+  type SpsMatch,
   type TicTacToeMatch,
 } from './types';
 
@@ -47,25 +51,103 @@ const CELLS_BY_GAME = {
   'connect-four': { size: 42, values: ['R', 'Y'] },
 } as const;
 
-function parseBoard(gameId: string, value: unknown): unknown[] | null {
-  if (gameId !== 'tic-tac-toe' && gameId !== 'connect-four') return null;
-  const rules = CELLS_BY_GAME[gameId];
-  if (!Array.isArray(value) || value.length !== rules.size) return null;
+const SEATS = ['P1', 'P2'] as const;
+const SPS_CHOICES = ['stone', 'paper', 'scissors'];
 
-  const allowed: ReadonlyArray<unknown> = [null, ...rules.values];
-  if (!value.every((cell) => allowed.includes(cell))) return null;
-  return value;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isScore(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.P1 === 'number' &&
+    typeof value.P2 === 'number'
+  );
+}
+
+function isIntInRange(value: unknown, max: number): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= max;
+}
+
+function isMemoryBoard(value: unknown): boolean {
+  if (!isRecord(value) || !isScore(value.score)) return false;
+  const { matched, symbols, revealed } = value;
+  return (
+    Array.isArray(matched) &&
+    matched.length === 16 &&
+    matched.every((cell) => typeof cell === 'boolean') &&
+    Array.isArray(symbols) &&
+    symbols.length === 16 &&
+    symbols.every((cell) => cell === null || isIntInRange(cell, 7)) &&
+    Array.isArray(revealed) &&
+    revealed.length <= 2 &&
+    revealed.every((index) => isIntInRange(index, 15))
+  );
+}
+
+function isDotsBoard(value: unknown): boolean {
+  if (!isRecord(value) || !isScore(value.score)) return false;
+  const { lines, owners } = value;
+  return (
+    Array.isArray(lines) &&
+    lines.length === 40 &&
+    lines.every((line) => typeof line === 'boolean') &&
+    Array.isArray(owners) &&
+    owners.length === 16 &&
+    owners.every((owner) => owner === null || owner === 'P1' || owner === 'P2')
+  );
+}
+
+function isSpsBoard(value: unknown): boolean {
+  if (!isRecord(value) || !isScore(value.score)) return false;
+  const { pending, history } = value;
+  return (
+    isRecord(pending) &&
+    typeof pending.P1 === 'boolean' &&
+    typeof pending.P2 === 'boolean' &&
+    Array.isArray(history) &&
+    history.every(
+      (round) =>
+        isRecord(round) &&
+        SPS_CHOICES.includes(round.P1 as string) &&
+        SPS_CHOICES.includes(round.P2 as string) &&
+        (round.winner === null || round.winner === 'P1' || round.winner === 'P2'),
+    )
+  );
+}
+
+function parseBoard(gameId: string, value: unknown): unknown | null {
+  if (gameId === 'tic-tac-toe' || gameId === 'connect-four') {
+    const rules = CELLS_BY_GAME[gameId];
+    if (!Array.isArray(value) || value.length !== rules.size) return null;
+    const allowed: ReadonlyArray<unknown> = [null, ...rules.values];
+    if (!value.every((cell) => allowed.includes(cell))) return null;
+    return value;
+  }
+  if (gameId === 'memory-match') return isMemoryBoard(value) ? value : null;
+  if (gameId === 'dots-and-boxes') return isDotsBoard(value) ? value : null;
+  if (gameId === 'stone-paper-scissors') return isSpsBoard(value) ? value : null;
+  return null;
+}
+
+const GAME_IDS = [
+  'tic-tac-toe',
+  'connect-four',
+  'memory-match',
+  'dots-and-boxes',
+  'stone-paper-scissors',
+] as const;
+
 function parseMatch(value: unknown): Match | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const candidate = value as Record<string, unknown>;
+  if (!isRecord(value)) return null;
+  const candidate = value;
   const board = parseBoard(String(candidate.gameId), candidate.board);
 
   if (
     typeof candidate.id !== 'string' ||
     typeof candidate.roomId !== 'string' ||
-    (candidate.gameId !== 'tic-tac-toe' && candidate.gameId !== 'connect-four') ||
+    !(GAME_IDS as readonly string[]).includes(String(candidate.gameId)) ||
     typeof candidate.playerXId !== 'string' ||
     typeof candidate.playerOId !== 'string' ||
     !['ACTIVE', 'COMPLETED', 'ABANDONED'].includes(String(candidate.status)) ||
@@ -92,10 +174,18 @@ function parseMatch(value: unknown): Match | null {
     endedAt: candidate.endedAt,
   };
 
-  if (candidate.gameId === 'connect-four') {
-    return { ...base, gameId: 'connect-four', board: board as unknown as ConnectFourMatch['board'] };
+  switch (candidate.gameId) {
+    case 'connect-four':
+      return { ...base, gameId: 'connect-four', board: board as ConnectFourMatch['board'] };
+    case 'memory-match':
+      return { ...base, gameId: 'memory-match', board: board as MemoryMatch['board'] };
+    case 'dots-and-boxes':
+      return { ...base, gameId: 'dots-and-boxes', board: board as DotsMatch['board'] };
+    case 'stone-paper-scissors':
+      return { ...base, gameId: 'stone-paper-scissors', board: board as SpsMatch['board'] };
+    default:
+      return { ...base, gameId: 'tic-tac-toe', board: board as TicTacToeMatch['board'] };
   }
-  return { ...base, gameId: 'tic-tac-toe', board: board as unknown as TicTacToeMatch['board'] };
 }
 
 function rowToMatch(row: MatchRow): Match {
@@ -186,20 +276,17 @@ export async function loadMatchResults(
 
 export async function makeMatchMove(
   matchId: string,
-  cellIndex: number,
+  move: MatchMove,
   expectedVersion: number,
 ): Promise<Match> {
   const supabase = getSupabaseClient();
+  const body =
+    'choice' in move
+      ? { action: 'move', matchId, choice: move.choice, expectedVersion }
+      : { action: 'move', matchId, cellIndex: move.cellIndex, expectedVersion };
   const { data, error } = await supabase.functions.invoke<MatchResponse>(
     'room-operations',
-    {
-      body: {
-        action: 'move',
-        matchId,
-        cellIndex,
-        expectedVersion,
-      },
-    },
+    { body },
   );
 
   if (!error && data?.ok === true) {

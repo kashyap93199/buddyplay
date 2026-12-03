@@ -730,3 +730,151 @@
   color: #ffb3bb;
   background: rgb(255 93 108 / 0.1);
 }
+
+/* Result popup: opens over the board when a game ends. Animation is skipped for
+   users who prefer reduced motion. */
+.bp-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgb(8 11 22 / 0.72);
+  backdrop-filter: blur(4px);
+}
+.bp-dialog {
+  width: 100%;
+  max-width: 28rem;
+  max-height: calc(100dvh - 2.5rem);
+  overflow-y: auto;
+  border-radius: 1.5rem;
+  border: 1px solid var(--color-bp-border-strong);
+  background: var(--color-bp-surface);
+  padding: 1.25rem;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+  animation: bp-dialog-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.bp-dialog .bp-victory { margin-top: 0; }
+@keyframes bp-dialog-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-dialog { animation: none; }
+}
+
+/* BuddyPlay wordmark: the "Play" half uses a violet-to-cyan gradient. */
+.bp-wordmark-play {
+  background: linear-gradient(90deg, #a78bfa 0%, #36c8ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Memory Match (violet theme) ---------- */
+.memory-board { perspective: 900px; }
+.memory-card {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.memory-card:disabled { cursor: default; }
+.memory-card:not(:disabled):hover .memory-card-back { filter: brightness(1.15); transform: translateY(-2px); }
+.memory-card-inner {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: var(--card-delay, 0ms);
+}
+.memory-card-open .memory-card-inner { transform: rotateY(180deg); }
+.memory-card-back,
+.memory-card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+.memory-card-back {
+  background: linear-gradient(145deg, #8b5cf6 0%, #5b21b6 100%);
+  border: 2px solid #c4b5fd;
+  box-shadow: 0 6px 18px rgb(121 87 255 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  color: #ddd6fe;
+}
+.memory-card-spark { font-size: clamp(1rem, 4vw, 1.6rem); opacity: 0.85; }
+.memory-card-face {
+  transform: rotateY(180deg);
+  background: linear-gradient(145deg, #fff7ed 0%, #ede9fe 100%);
+  border: 2px solid #a78bfa;
+  font-size: clamp(1.4rem, 6vw, 2.2rem);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
+}
+.memory-card-matched .memory-card-face {
+  border-color: #4ade80;
+  background: linear-gradient(145deg, #dcfce7 0%, #bbf7d0 100%);
+  box-shadow: 0 0 18px rgb(74 222 128 / 0.45);
+  color: #15803d;
+  font-weight: 800;
+}
+.memory-card-matched { opacity: 0.9; }
+
+/* ---------- Dots & Boxes (teal theme) ---------- */
+.dots-board {
+  padding: 0.75rem;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 0%, rgb(45 212 191 / 0.18), rgb(8 11 22 / 0.2) 70%);
+  border: 1px solid rgb(45 212 191 / 0.3);
+}
+.dots-dot { fill: #e6fffb; }
+.dots-line-open { stroke: rgb(94 234 212 / 0.14); stroke-width: 7; }
+.dots-hit { cursor: pointer; outline: none; }
+.dots-hit:hover .dots-line-open,
+.dots-hit:focus-visible .dots-line-open { stroke: rgb(94 234 212 / 0.85); stroke-width: 9; }
+.dots-hit:focus-visible { filter: drop-shadow(0 0 4px #5eead4); }
+.dots-line-drawn { stroke: #2dd4bf; stroke-width: 7; }
+.dots-line-last { stroke: #fbbf24; stroke-width: 9; filter: drop-shadow(0 0 6px rgb(251 191 36 / 0.7)); }
+.dots-owner { font-size: 16px; font-weight: 800; fill: #f5f7ff; }
+
+/* ---------- Stone Paper Scissors (orange theme) ---------- */
+.sps-panel { color: var(--color-bp-text); }
+.sps-scoreboard {
+  background: linear-gradient(135deg, rgb(251 146 60 / 0.18), rgb(124 45 18 / 0.25));
+  border: 1px solid rgb(251 146 60 / 0.35);
+}
+.sps-score { color: #fff7ed; text-shadow: 0 0 18px rgb(251 146 60 / 0.5); }
+.sps-vs { color: #fdba74; }
+.sps-choice {
+  background: linear-gradient(160deg, #2a1608 0%, #431407 100%);
+  border: 2px solid rgb(251 146 60 / 0.4);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.3);
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.sps-choice:not(:disabled):hover { transform: translateY(-3px); border-color: #fb923c; box-shadow: 0 10px 24px rgb(251 146 60 / 0.3); }
+.sps-choice:not(:disabled):active { transform: translateY(0) scale(0.98); }
+.sps-choice:disabled { opacity: 0.45; cursor: default; }
+.sps-last { background: rgb(251 146 60 / 0.08); border: 1px dashed rgb(251 146 60 / 0.4); }
+.sps-chip { border: 1px solid transparent; }
+.sps-chip-win { background: rgb(74 222 128 / 0.14); border-color: rgb(74 222 128 / 0.4); }
+.sps-chip-loss { background: rgb(251 113 133 / 0.12); border-color: rgb(251 113 133 / 0.35); }
+.sps-chip-tie { background: rgb(148 163 184 / 0.12); border-color: rgb(148 163 184 / 0.3); }
+
+@media (max-height: 700px) {
+  .bp-dialog .bp-victory { padding: 1rem; }
+  .bp-dialog { padding: 1rem; }
+}
+.bp-badge-teal { color: #99f6e4; border-color: rgb(45 212 191 / 0.4); background: rgb(45 212 191 / 0.12); }
+.bp-badge-orange { color: #fed7aa; border-color: rgb(251 146 60 / 0.4); background: rgb(251 146 60 / 0.12); }

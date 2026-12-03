@@ -33,6 +33,26 @@ const ConnectFourDetailPage = lazy(() =>
     default: module.ConnectFourDetailPage,
   })),
 );
+const SinglePlayerMemoryPage = lazy(() =>
+  import('../pages/SinglePlayerMemoryPage').then((module) => ({
+    default: module.SinglePlayerMemoryPage,
+  })),
+);
+const SinglePlayerDotsPage = lazy(() =>
+  import('../pages/SinglePlayerDotsPage').then((module) => ({
+    default: module.SinglePlayerDotsPage,
+  })),
+);
+const SinglePlayerSpsPage = lazy(() =>
+  import('../pages/SinglePlayerSpsPage').then((module) => ({
+    default: module.SinglePlayerSpsPage,
+  })),
+);
+const NewGameDetailPage = lazy(() =>
+  import('../pages/NewGameDetailPage').then((module) => ({
+    default: module.NewGameDetailPage,
+  })),
+);
 const RoomEntryPage = lazy(() =>
   import('../pages/RoomEntryPage').then((module) => ({
     default: module.RoomEntryPage,
@@ -151,6 +171,54 @@ export function AppRoutes() {
           element={
             <LazyPage>
               <SinglePlayerConnectFourPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/memory-match"
+          element={
+            <LazyPage>
+              <NewGameDetailPage gameId="memory-match" />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/memory-match/solo"
+          element={
+            <LazyPage>
+              <SinglePlayerMemoryPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/dots-and-boxes"
+          element={
+            <LazyPage>
+              <NewGameDetailPage gameId="dots-and-boxes" />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/dots-and-boxes/solo"
+          element={
+            <LazyPage>
+              <SinglePlayerDotsPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/stone-paper-scissors"
+          element={
+            <LazyPage>
+              <NewGameDetailPage gameId="stone-paper-scissors" />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/stone-paper-scissors/solo"
+          element={
+            <LazyPage>
+              <SinglePlayerSpsPage />
             </LazyPage>
           }
         />

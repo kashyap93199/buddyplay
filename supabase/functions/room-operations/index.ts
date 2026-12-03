@@ -10,6 +10,16 @@ const corsHeaders = {
 
 type JsonObject = Record<string, unknown>;
 
+// Keep in step with public.games. The database re-checks every game id.
+const playableGames = [
+  'tic-tac-toe',
+  'connect-four',
+  'memory-match',
+  'dots-and-boxes',
+  'stone-paper-scissors',
+];
+const spsChoices = ['stone', 'paper', 'scissors'];
+
 type RoomAction =
   | 'create'
   | 'join'
@@ -79,6 +89,9 @@ function actionErrorStatus(code: string): number {
       return 409;
     case 'NOT_YOUR_TURN':
     case 'CELL_OCCUPIED':
+    case 'CARD_UNAVAILABLE':
+    case 'LINE_TAKEN':
+    case 'ALREADY_CHOSEN':
     case 'COLUMN_FULL':
     case 'REMATCH_NOT_AVAILABLE':
     case 'REMATCH_NOT_REQUESTED':
@@ -196,7 +209,7 @@ Deno.serve(async (request: Request) => {
     case 'create': {
       const gameId = stringValue(body, 'gameId') ?? 'tic-tac-toe';
       // The database re-checks against the games table; this is the early reject.
-      if (!['tic-tac-toe', 'connect-four'].includes(gameId)) {
+      if (!playableGames.includes(gameId)) {
         return errorResponse('INVALID_GAME', 'That game is not available.', 400);
       }
       rpcName = 'create_room';
@@ -223,18 +236,33 @@ Deno.serve(async (request: Request) => {
       if (!isUuid(matchId)) {
         return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
       }
-      // Range is checked here only as a shape check. The database checks the
-      // exact range for each game: 0-8 for tic-tac-toe, 0-6 (column) for Connect Four.
-      if (
-        !Number.isInteger(cellIndex) ||
-        (cellIndex as number) < 0 ||
-        (cellIndex as number) > 41
-      ) {
-        return errorResponse(
-          'INVALID_CELL',
-          'Choose an empty square on the board.',
-          400,
-        );
+      let moveAction: JsonObject;
+      if (typeof body.choice === 'string') {
+        // Stone Paper Scissors: a hidden pick, not a board cell.
+        if (!spsChoices.includes(body.choice)) {
+          return errorResponse(
+            'INVALID_CHOICE',
+            'Choose stone, paper, or scissors.',
+            400,
+          );
+        }
+        moveAction = { choice: body.choice };
+      } else {
+        // Range is checked here only as a shape check. The database checks the
+        // exact range for each game: 0-8 (tic-tac-toe), 0-6 (Connect Four
+        // column), 0-15 (Memory Match card), 0-39 (Dots & Boxes line).
+        if (
+          !Number.isInteger(cellIndex) ||
+          (cellIndex as number) < 0 ||
+          (cellIndex as number) > 41
+        ) {
+          return errorResponse(
+            'INVALID_CELL',
+            'Choose an empty square on the board.',
+            400,
+          );
+        }
+        moveAction = { cell: cellIndex };
       }
       if (
         !Number.isInteger(expectedVersion) ||
@@ -246,11 +274,12 @@ Deno.serve(async (request: Request) => {
           400,
         );
       }
-      rpcName = 'make_match_move';
+      // One entry point for every game. It routes to the game's own rules.
+      rpcName = 'make_match_action';
       parameters = {
         p_match_id: matchId,
         p_player_id: playerId,
-        p_cell_index: cellIndex,
+        p_action: moveAction,
         p_expected_version: expectedVersion,
       };
       break;
@@ -370,6 +399,10 @@ Deno.serve(async (request: Request) => {
       CELL_OCCUPIED: 'That square is already taken.',
       COLUMN_FULL: 'That column is full. Pick another column.',
       INVALID_CELL: 'Choose an empty square on the board.',
+      INVALID_CHOICE: 'Choose stone, paper, or scissors.',
+      CARD_UNAVAILABLE: 'That card is already face up. Pick another card.',
+      LINE_TAKEN: 'That line is already drawn. Pick another line.',
+      ALREADY_CHOSEN: 'You have already picked this round. Wait for your buddy.',
       INVALID_VERSION: 'The game state is invalid. Refresh the board.',
       INVALID_MATCH: 'That game is not available.',
       REMATCH_NOT_AVAILABLE:
