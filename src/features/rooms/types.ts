@@ -1,3 +1,6 @@
+// Games that can be played in a room. Must match the games table in the database.
+export type GameId = 'tic-tac-toe' | 'connect-four';
+
 export type RoomStatus =
   | 'CREATED'
   | 'WAITING'
@@ -12,7 +15,7 @@ export type RoomConnectionStatus = 'online' | 'offline';
 export type Room = {
   id: string;
   code: string;
-  gameId: 'tic-tac-toe';
+  gameId: GameId;
   hostId: string;
   status: RoomStatus;
   capacity: number;
@@ -82,7 +85,7 @@ export class RoomOperationError extends Error {
 }
 
 export type RoomOperationInput =
-  | { action: 'create'; gameId?: 'tic-tac-toe' }
+  | { action: 'create'; gameId?: GameId }
   | { action: 'join'; code: string }
   | { action: 'leave'; roomId: string }
   | { action: 'start'; roomId: string }

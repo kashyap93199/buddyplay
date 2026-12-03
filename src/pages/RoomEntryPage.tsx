@@ -7,15 +7,23 @@ import { Input } from '../components/Input';
 import { LoadingState } from '../components/LoadingState';
 import { usePlayer } from '../features/player/usePlayer';
 import { createRoom, joinRoom, RoomOperationError } from '../features/rooms';
+import type { GameId } from '../features/rooms/types';
 import {
   isValidRoomCode,
   sanitizeRoomCodeInput,
 } from '../features/rooms/validation';
 
+const playableGames: readonly GameId[] = ['tic-tac-toe', 'connect-four'];
+
 export function RoomEntryPage() {
   const { player, isLoading } = usePlayer();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  // ?game=connect-four picks the game for a room this player creates.
+  const requestedGame = searchParams.get('game') ?? '';
+  const roomGame: GameId = playableGames.includes(requestedGame as GameId)
+    ? (requestedGame as GameId)
+    : 'tic-tac-toe';
   const [code, setCode] = useState(() => {
     const invitedCode = searchParams.get('code') ?? '';
     return sanitizeRoomCodeInput(invitedCode);
@@ -61,7 +69,7 @@ export function RoomEntryPage() {
     setActiveAction('create');
 
     try {
-      const response = await createRoom();
+      const response = await createRoom(roomGame);
       if (response.room) {
         navigate(`/rooms/${response.room.id}`, { replace: true });
       }
@@ -172,7 +180,7 @@ export function RoomEntryPage() {
               onClick={handleCreate}
               className="mt-4 w-full"
             >
-              Create a room
+              {roomGame === 'connect-four' ? 'Create a Connect Four room' : 'Create a room'}
               <span aria-hidden="true">→</span>
             </Button>
           </div>

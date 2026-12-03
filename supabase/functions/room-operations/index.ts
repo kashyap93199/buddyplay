@@ -18,7 +18,10 @@ type RoomAction =
   | 'heartbeat'
   | 'move'
   | 'rematch-request'
-  | 'rematch-accept';
+  | 'rematch-accept'
+  | 'switch-request'
+  | 'switch-respond'
+  | 'switch-cancel';
 
 const actionNames = new Set<RoomAction>([
   'create',
@@ -29,6 +32,9 @@ const actionNames = new Set<RoomAction>([
   'move',
   'rematch-request',
   'rematch-accept',
+  'switch-request',
+  'switch-respond',
+  'switch-cancel',
 ]);
 
 function response(body: unknown, status = 200): Response {
@@ -73,6 +79,7 @@ function actionErrorStatus(code: string): number {
       return 409;
     case 'NOT_YOUR_TURN':
     case 'CELL_OCCUPIED':
+    case 'COLUMN_FULL':
     case 'REMATCH_NOT_AVAILABLE':
     case 'REMATCH_NOT_REQUESTED':
     case 'REMATCH_OWN_REQUEST':
@@ -81,6 +88,14 @@ function actionErrorStatus(code: string): number {
     case 'NOT_A_MEMBER':
     case 'NOT_A_PARTICIPANT':
       return 403;
+    case 'GAME_ALREADY_SELECTED':
+    case 'GAME_NOT_AVAILABLE':
+    case 'NOT_ENOUGH_PLAYERS':
+    case 'SWITCH_ALREADY_PENDING':
+    case 'SWITCH_OWN_REQUEST':
+      return 409;
+    case 'SWITCH_NOT_FOUND':
+      return 404;
     case 'MATCH_NOT_FOUND':
       return 404;
     case 'ROOM_UNAVAILABLE':
@@ -180,7 +195,8 @@ Deno.serve(async (request: Request) => {
   switch (action as RoomAction) {
     case 'create': {
       const gameId = stringValue(body, 'gameId') ?? 'tic-tac-toe';
-      if (gameId !== 'tic-tac-toe') {
+      // The database re-checks against the games table; this is the early reject.
+      if (!['tic-tac-toe', 'connect-four'].includes(gameId)) {
         return errorResponse('INVALID_GAME', 'That game is not available.', 400);
       }
       rpcName = 'create_room';
@@ -207,10 +223,12 @@ Deno.serve(async (request: Request) => {
       if (!isUuid(matchId)) {
         return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
       }
+      // Range is checked here only as a shape check. The database checks the
+      // exact range for each game: 0-8 for tic-tac-toe, 0-6 (column) for Connect Four.
       if (
         !Number.isInteger(cellIndex) ||
         (cellIndex as number) < 0 ||
-        (cellIndex as number) > 8
+        (cellIndex as number) > 41
       ) {
         return errorResponse(
           'INVALID_CELL',
@@ -248,6 +266,51 @@ Deno.serve(async (request: Request) => {
           ? 'request_match_rematch'
           : 'accept_match_rematch';
       parameters = { p_match_id: matchId, p_player_id: playerId };
+      break;
+    }
+    case 'switch-request': {
+      const roomId = stringValue(body, 'roomId') ?? '';
+      const gameId = stringValue(body, 'gameId') ?? '';
+      if (!isUuid(roomId)) {
+        return errorResponse('INVALID_ROOM', 'That room is not available.', 400);
+      }
+      // Format check only. The database decides whether the game is enabled.
+      if (!/^[a-z0-9-]{1,40}$/.test(gameId)) {
+        return errorResponse('INVALID_GAME', 'That game is not available.', 400);
+      }
+      rpcName = 'request_game_switch';
+      parameters = { p_room_id: roomId, p_player_id: playerId, p_to_game_id: gameId };
+      break;
+    }
+    case 'switch-respond': {
+      const roomId = stringValue(body, 'roomId') ?? '';
+      const requestId = stringValue(body, 'requestId') ?? '';
+      const accept = body.accept;
+      if (!isUuid(roomId)) {
+        return errorResponse('INVALID_ROOM', 'That room is not available.', 400);
+      }
+      if (!isUuid(requestId)) {
+        return errorResponse('SWITCH_NOT_FOUND', 'That switch request is no longer available.', 404);
+      }
+      if (typeof accept !== 'boolean') {
+        return errorResponse('INVALID_REQUEST', 'Check the room request.', 400);
+      }
+      rpcName = 'respond_game_switch';
+      parameters = {
+        p_room_id: roomId,
+        p_player_id: playerId,
+        p_request_id: requestId,
+        p_accept: accept,
+      };
+      break;
+    }
+    case 'switch-cancel': {
+      const roomId = stringValue(body, 'roomId') ?? '';
+      if (!isUuid(roomId)) {
+        return errorResponse('INVALID_ROOM', 'That room is not available.', 400);
+      }
+      rpcName = 'cancel_game_switch';
+      parameters = { p_room_id: roomId, p_player_id: playerId };
       break;
     }
     case 'leave':
@@ -305,6 +368,7 @@ Deno.serve(async (request: Request) => {
       STALE_STATE: 'The game changed. The latest board is shown.',
       NOT_YOUR_TURN: 'Wait for your turn.',
       CELL_OCCUPIED: 'That square is already taken.',
+      COLUMN_FULL: 'That column is full. Pick another column.',
       INVALID_CELL: 'Choose an empty square on the board.',
       INVALID_VERSION: 'The game state is invalid. Refresh the board.',
       INVALID_MATCH: 'That game is not available.',
@@ -312,6 +376,12 @@ Deno.serve(async (request: Request) => {
         'A rematch is not available right now. Ask your buddy to join a new room.',
       REMATCH_NOT_REQUESTED: 'Your buddy has not asked for a rematch yet.',
       REMATCH_OWN_REQUEST: 'Wait for your buddy to accept your rematch request.',
+      GAME_ALREADY_SELECTED: 'The room is already playing this game.',
+      GAME_NOT_AVAILABLE: 'That game is not available yet.',
+      NOT_ENOUGH_PLAYERS: 'Both players must be in the room to switch games.',
+      SWITCH_ALREADY_PENDING: 'A game switch is already waiting for an answer.',
+      SWITCH_NOT_FOUND: 'That switch request is no longer available.',
+      SWITCH_OWN_REQUEST: 'Wait for your buddy to answer your switch request.',
     };
 
     return errorResponse(

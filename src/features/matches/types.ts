@@ -1,21 +1,34 @@
-import type { Board } from '../../games/tic-tac-toe/engine';
+import type { Board as TicTacToeBoard } from '../../games/tic-tac-toe/engine';
+import type { Board as ConnectFourBoard } from '../../games/connect-four/engine';
 
 export type MatchStatus = 'ACTIVE' | 'COMPLETED' | 'ABANDONED';
 
-export type Match = {
+type MatchBase = {
   id: string;
   roomId: string;
-  gameId: 'tic-tac-toe';
   playerXId: string;
   playerOId: string;
   status: MatchStatus;
-  board: Board;
   currentTurn: string | null;
   stateVersion: number;
   winnerId: string | null;
   startedAt: string;
   endedAt: string | null;
 };
+
+// Discriminated on gameId so each board keeps its own cell type.
+// Tic-tac-toe: X and O. Connect Four: R (red, player X) and Y (yellow, player O).
+export type TicTacToeMatch = MatchBase & {
+  gameId: 'tic-tac-toe';
+  board: TicTacToeBoard;
+};
+
+export type ConnectFourMatch = MatchBase & {
+  gameId: 'connect-four';
+  board: ConnectFourBoard;
+};
+
+export type Match = TicTacToeMatch | ConnectFourMatch;
 
 export type MatchResultValue = 'WIN' | 'LOSS' | 'DRAW';
 

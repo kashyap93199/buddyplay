@@ -1,11 +1,12 @@
-import type { Board } from '../../games/tic-tac-toe/engine';
 import { getSupabaseClient } from '../../services/supabase/client';
 import {
   MatchOperationError,
+  type ConnectFourMatch,
   type Match,
   type MatchResult,
   type MatchResultValue,
   type MatchStatus,
+  type TicTacToeMatch,
 } from './types';
 
 const matchColumns =
@@ -41,27 +42,30 @@ type MatchResponse = {
   match?: unknown;
 };
 
-function parseBoard(value: unknown): Board | null {
-  if (!Array.isArray(value) || value.length !== 9) return null;
+const CELLS_BY_GAME = {
+  'tic-tac-toe': { size: 9, values: ['X', 'O'] },
+  'connect-four': { size: 42, values: ['R', 'Y'] },
+} as const;
 
-  const cells = value.map((cell) => {
-    if (cell === null || cell === 'X' || cell === 'O') return cell;
-    return undefined;
-  });
+function parseBoard(gameId: string, value: unknown): unknown[] | null {
+  if (gameId !== 'tic-tac-toe' && gameId !== 'connect-four') return null;
+  const rules = CELLS_BY_GAME[gameId];
+  if (!Array.isArray(value) || value.length !== rules.size) return null;
 
-  if (cells.some((cell) => cell === undefined)) return null;
-  return cells as unknown as Board;
+  const allowed: ReadonlyArray<unknown> = [null, ...rules.values];
+  if (!value.every((cell) => allowed.includes(cell))) return null;
+  return value;
 }
 
 function parseMatch(value: unknown): Match | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;
-  const board = parseBoard(candidate.board);
+  const board = parseBoard(String(candidate.gameId), candidate.board);
 
   if (
     typeof candidate.id !== 'string' ||
     typeof candidate.roomId !== 'string' ||
-    candidate.gameId !== 'tic-tac-toe' ||
+    (candidate.gameId !== 'tic-tac-toe' && candidate.gameId !== 'connect-four') ||
     typeof candidate.playerXId !== 'string' ||
     typeof candidate.playerOId !== 'string' ||
     !['ACTIVE', 'COMPLETED', 'ABANDONED'].includes(String(candidate.status)) ||
@@ -75,20 +79,23 @@ function parseMatch(value: unknown): Match | null {
     return null;
   }
 
-  return {
+  const base = {
     id: candidate.id,
     roomId: candidate.roomId,
-    gameId: 'tic-tac-toe',
     playerXId: candidate.playerXId,
     playerOId: candidate.playerOId,
     status: candidate.status as MatchStatus,
-    board,
     currentTurn: candidate.currentTurn,
     stateVersion: candidate.stateVersion,
     winnerId: candidate.winnerId,
     startedAt: candidate.startedAt,
     endedAt: candidate.endedAt,
   };
+
+  if (candidate.gameId === 'connect-four') {
+    return { ...base, gameId: 'connect-four', board: board as unknown as ConnectFourMatch['board'] };
+  }
+  return { ...base, gameId: 'tic-tac-toe', board: board as unknown as TicTacToeMatch['board'] };
 }
 
 function rowToMatch(row: MatchRow): Match {

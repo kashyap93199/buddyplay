@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BuddyPlayLogo, TicTacToeArt } from '../components/BuddyPlayLogo';
+import { ConnectFourArt } from '../games/connect-four/ConnectFourArt';
 import { SectionHeading } from '../components/PlayerCard';
 import { usePlayer } from '../features/player/usePlayer';
 
@@ -21,15 +22,17 @@ const gameCatalog: readonly GameCatalogEntry[] = [
     path: '/play/tic-tac-toe',
     available: true,
   },
-];
-
-const comingSoonGames = [
   {
     id: 'connect-four',
     title: 'Connect Four',
     description: 'Line up four. Read your rival.',
-    accent: 'violet',
+    modes: ['Solo', 'Multiplayer'],
+    path: '/play/connect-four',
+    available: true,
   },
+];
+
+const comingSoonGames = [
   {
     id: 'quick-draw',
     title: 'Quick Draw',
@@ -47,6 +50,9 @@ function GameArt({
 }) {
   if (gameId === 'tic-tac-toe') {
     return <TicTacToeArt className={className} />;
+  }
+  if (gameId === 'connect-four') {
+    return <ConnectFourArt className={className} />;
   }
   return null;
 }

@@ -42,6 +42,9 @@ import {
 } from '../features/matches/gameView';
 import { evaluateBoard } from '../games/tic-tac-toe/engine';
 import { TicTacToeBoard } from '../games/tic-tac-toe/TicTacToeBoard';
+import { findWinningLine } from '../games/connect-four/engine';
+import { ConnectFourBoard } from '../games/connect-four/ConnectFourBoard';
+import { VictoryCelebration } from '../components/VictoryCelebration';
 import { getSupabaseClient } from '../services/supabase/client';
 
 type RealtimeMatchEvent = {
@@ -92,7 +95,8 @@ function resultForPlayer(
   return results.find((result) => result.playerId === playerId) ?? null;
 }
 
-export function MultiplayerTicTacToePage() {
+// One multiplayer screen for every game. The board, title, and colours follow match.gameId.
+export function MultiplayerMatchPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const { player, isLoading: isPlayerLoading } = usePlayer();
   const navigate = useNavigate();
@@ -312,10 +316,12 @@ export function MultiplayerTicTacToePage() {
     return null;
   }, [match, player]);
 
-  const winningLine = useMemo(
-    () => (match ? evaluateBoard(match.board).winningLine : null),
-    [match],
-  );
+  const winningLine = useMemo(() => {
+    if (!match) return null;
+    return match.gameId === 'connect-four'
+      ? findWinningLine(match.board)
+      : evaluateBoard(match.board).winningLine;
+  }, [match]);
 
   // Derived from the reloaded room and match plus the realtime signal. Used by
   // every action so that no control can act on an expired or ended game.
@@ -515,6 +521,11 @@ export function MultiplayerTicTacToePage() {
     );
   }
 
+  const isConnectFour = match.gameId === 'connect-four';
+  const gameTitle = isConnectFour ? 'Connect Four' : 'Tic-Tac-Toe';
+  const firstMark = isConnectFour ? 'R' : 'X';
+  const secondMark = isConnectFour ? 'Y' : 'O';
+
   const view = deriveGameView({
     viewerId: player.id,
     room,
@@ -540,6 +551,12 @@ export function MultiplayerTicTacToePage() {
     playerMark === 'O' ? player.displayName : playerO?.displayName ?? 'Buddy';
   const playerXRole = playerX?.role === 'host' ? 'Host' : 'Player';
   const playerORole = playerO?.role === 'host' ? 'Host' : 'Player';
+  const winnerDisplayName =
+    match.winnerId === match.playerXId
+      ? playerXName
+      : match.winnerId === match.playerOId
+        ? playerOName
+        : null;
   const playerXOnline =
     connectionState === 'live' &&
     (onlinePlayerIds.has(match.playerXId) || match.playerXId === player.id);
@@ -571,14 +588,14 @@ export function MultiplayerTicTacToePage() {
             Multiplayer
           </p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
-            Tic-Tac-Toe
+            {gameTitle}
           </h1>
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">
           <PlayerCard
             name={playerXName}
-            mark="X"
+            mark={firstMark}
             subtitle={`${playerMark === 'X' ? 'You · ' : ''}${playerXRole}`}
             active={
               !view.roomExpired &&
@@ -589,7 +606,7 @@ export function MultiplayerTicTacToePage() {
           />
           <PlayerCard
             name={playerOName}
-            mark="O"
+            mark={secondMark}
             subtitle={`${playerMark === 'O' ? 'You · ' : ''}${playerORole}`}
             active={
               !view.roomExpired &&
@@ -626,48 +643,37 @@ export function MultiplayerTicTacToePage() {
         </div>
 
         <div className="mt-5">
-          <TicTacToeBoard
-            board={match.board}
-            disabled={!view.canMove || isSubmitting}
-            winningLine={winningLine}
-            onMove={(index) => void handleMove(index)}
-          />
+          {match.gameId === 'connect-four' ? (
+            <ConnectFourBoard
+              board={match.board}
+              disabled={!view.canMove || isSubmitting}
+              winningLine={winningLine}
+              onMove={(column) => void handleMove(column)}
+            />
+          ) : (
+            <TicTacToeBoard
+              board={match.board}
+              disabled={!view.canMove || isSubmitting}
+              winningLine={winningLine}
+              onMove={(index) => void handleMove(index)}
+            />
+          )}
         </div>
 
         {isComplete ? (
-          <section
-            className="bp-panel bp-result mt-5 rounded-2xl p-5 text-center"
-            aria-label="Final result"
-          >
-            <span
-              className={`bp-badge ${
+          <section className="mt-5 text-center" aria-label="Round details">
+            <VictoryCelebration
+              winnerName={winnerDisplayName}
+              isViewerWinner={match.winnerId === player.id}
+              accent={isConnectFour ? 'rose' : 'violet'}
+              subtitle={
                 match.winnerId === player.id
-                  ? 'bp-badge-violet'
+                  ? 'Nicely played. Ready to defend your streak?'
                   : match.winnerId
-                    ? ''
-                    : 'bp-badge-cyan'
-              }`}
-            >
-              {match.winnerId
-                ? match.winnerId === player.id
-                  ? 'Victory'
-                  : 'Defeat'
-                : 'Draw'}
-            </span>
-            <h2 className="mt-3 text-xl font-extrabold tracking-[-0.03em] text-[var(--color-bp-text)]">
-              {match.winnerId === player.id
-                ? 'You won this round.'
-                : match.winnerId
-                  ? 'Your buddy won this round.'
-                  : 'This round was a draw.'}
-            </h2>
-            <p className="mt-2 text-sm text-[var(--color-bp-muted)]">
-              {match.winnerId === player.id
-                ? 'Nicely played. Ready to defend your streak?'
-                : match.winnerId
-                  ? 'Good game. The next round is yours to take.'
-                  : 'Evenly matched. One more round?'}
-            </p>
+                    ? 'Good game. The next round is yours to take.'
+                    : 'Evenly matched. One more round?'
+              }
+            />
             {view.notice ? (
               <p className="mt-3 rounded-xl border border-[var(--color-bp-border)] px-4 py-3 text-sm text-[var(--color-bp-muted)]">
                 {view.notice}

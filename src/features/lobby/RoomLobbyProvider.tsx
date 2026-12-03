@@ -1,4 +1,4 @@
- import {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -158,7 +158,13 @@ export function RoomLobbyProvider({
         if (sameRoomId(eventRoomId, roomId)) scheduleRefresh();
       })
       .on('presence', { event: 'sync' }, syncPresence)
-      .on('presence', { event: 'join' }, syncPresence)
+      // A new player tracks presence after joining. Refreshing here is a second
+      // path to the member list, so the lobby does not depend only on the DB
+      // broadcast. scheduleRefresh coalesces the calls.
+      .on('presence', { event: 'join' }, () => {
+        syncPresence();
+        scheduleRefresh();
+      })
       .on('presence', { event: 'leave' }, syncPresence);
 
     channelRef.current = channel;

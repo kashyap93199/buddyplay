@@ -1,3 +1,4 @@
+import type { GameId } from './types';
 import { getSupabaseClient } from '../../services/supabase/client';
 import { isAcceptableRoomResponse } from './roomResponse';
 import {
@@ -121,7 +122,7 @@ export async function loadRoom(roomId: string): Promise<Room | null> {
   return {
     id: data.id,
     code: data.code,
-    gameId: data.game_id as 'tic-tac-toe',
+    gameId: data.game_id as GameId,
     hostId: data.host_id,
     status: data.status,
     capacity: data.capacity,
@@ -152,8 +153,8 @@ export async function loadRoomMembers(roomId: string): Promise<RoomMember[]> {
   return (data ?? []).map(toRoomMember);
 }
 
-export function createRoom(): Promise<RoomResponse> {
-  return performRoomOperation({ action: 'create', gameId: 'tic-tac-toe' });
+export function createRoom(gameId: GameId = 'tic-tac-toe'): Promise<RoomResponse> {
+  return performRoomOperation({ action: 'create', gameId });
 }
 
 export function joinRoom(code: string): Promise<RoomResponse> {

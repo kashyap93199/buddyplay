@@ -1,8 +1,24 @@
 import type { ReactNode } from 'react';
 
+// X and O for tic-tac-toe; R (red) and Y (yellow) for Connect Four.
+export type PlayerMark = 'X' | 'O' | 'R' | 'Y';
+
+function markTextClass(mark: PlayerMark): string {
+  switch (mark) {
+    case 'X':
+      return 'text-[#a78bfa] drop-shadow-[0_0_14px_rgb(121_87_255/0.25)]';
+    case 'R':
+      return 'text-[#ff5d6c] drop-shadow-[0_0_14px_rgb(255_61_90/0.3)]';
+    case 'Y':
+      return 'text-[#ffd23f] drop-shadow-[0_0_14px_rgb(255_210_63/0.3)]';
+    default:
+      return 'text-[var(--color-bp-cyan)] drop-shadow-[0_0_14px_rgb(54_200_255/0.2)]';
+  }
+}
+
 type PlayerCardProps = {
   name: string;
-  mark: 'X' | 'O';
+  mark: PlayerMark;
   subtitle?: string;
   active?: boolean;
   status?: 'online' | 'offline' | 'neutral';
@@ -80,11 +96,9 @@ export function PlayerCard({
         </div>
         <span
           aria-hidden="true"
-          className={`shrink-0 text-3xl font-extrabold sm:text-4xl ${
-            mark === 'X'
-              ? 'text-[#a78bfa] drop-shadow-[0_0_14px_rgb(121_87_255/0.25)]'
-              : 'text-[var(--color-bp-cyan)] drop-shadow-[0_0_14px_rgb(54_200_255/0.2)]'
-          } ${align === 'center' ? 'absolute left-4 top-4 text-2xl' : ''}`}
+          className={`shrink-0 text-3xl font-extrabold sm:text-4xl ${markTextClass(
+            mark,
+          )} ${align === 'center' ? 'absolute left-4 top-4 text-2xl' : ''}`}
         >
           {mark}
         </span>
@@ -243,15 +257,13 @@ export function MarkSymbol({
   mark,
   className = '',
 }: {
-  mark: 'X' | 'O';
+  mark: PlayerMark;
   className?: string;
 }) {
   return (
     <span
       aria-hidden="true"
-      className={`font-extrabold ${
-        mark === 'X' ? 'text-[#a78bfa]' : 'text-[var(--color-bp-cyan)]'
-      } ${className}`}
+      className={`font-extrabold ${markTextClass(mark).split(' ')[0]} ${className}`}
     >
       {mark}
     </span>

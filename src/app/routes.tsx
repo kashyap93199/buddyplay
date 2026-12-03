@@ -18,9 +18,19 @@ const GameSelectionPage = lazy(() =>
     default: module.GameSelectionPage,
   })),
 );
-const MultiplayerTicTacToePage = lazy(() =>
-  import('../pages/MultiplayerTicTacToePage').then((module) => ({
-    default: module.MultiplayerTicTacToePage,
+const MultiplayerMatchPage = lazy(() =>
+  import('../pages/MultiplayerMatchPage').then((module) => ({
+    default: module.MultiplayerMatchPage,
+  })),
+);
+const SinglePlayerConnectFourPage = lazy(() =>
+  import('../pages/SinglePlayerConnectFourPage').then((module) => ({
+    default: module.SinglePlayerConnectFourPage,
+  })),
+);
+const ConnectFourDetailPage = lazy(() =>
+  import('../pages/ConnectFourDetailPage').then((module) => ({
+    default: module.ConnectFourDetailPage,
   })),
 );
 const RoomEntryPage = lazy(() =>
@@ -129,6 +139,22 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/play/connect-four"
+          element={
+            <LazyPage>
+              <ConnectFourDetailPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/connect-four/solo"
+          element={
+            <LazyPage>
+              <SinglePlayerConnectFourPage />
+            </LazyPage>
+          }
+        />
+        <Route
           path="/rooms"
           element={
             <LazyPage>
@@ -148,7 +174,7 @@ export function AppRoutes() {
           path="/rooms/:roomId/game"
           element={
             <LazyPage>
-              <MultiplayerTicTacToePage />
+              <MultiplayerMatchPage />
             </LazyPage>
           }
         />
