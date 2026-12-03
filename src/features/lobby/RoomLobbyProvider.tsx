@@ -1,4 +1,4 @@
-import {
+ import {
   useCallback,
   useEffect,
   useMemo,
@@ -19,10 +19,7 @@ import {
   type RoomMember,
 } from '../rooms/index';
 import { getSupabaseClient } from '../../services/supabase/client';
-import {
-  mergeLoadedRoom,
-  parseRoomRealtimeEvent,
-} from '../rooms/roomRealtime';
+import { mergeLoadedRoom, sameRoomId } from '../rooms/roomRealtime';
 import { RoomLobbyContext, type RoomLobbyContextValue } from './RoomLobbyContext';
 
 type RoomLobbyProviderProps = {
@@ -149,9 +146,16 @@ export function RoomLobbyProvider({
 
     channel
       .on('broadcast', { event: 'room_event' }, ({ payload }) => {
-        // Only events for this room trigger a reload. room_expired and
-        // player_left both reload the authoritative room state.
-        if (parseRoomRealtimeEvent(payload, roomId)) scheduleRefresh();
+        // Any room_event for this room (player_joined, game_started,
+        // room_expired, player_left) means the lobby state may have changed.
+        // Reload the authoritative room state instead of applying the payload.
+        // The parser returns null for player_joined and game_started, so it
+        // cannot be used as the gate here.
+        const eventRoomId =
+          payload && typeof payload === 'object'
+            ? (payload as { roomId?: unknown }).roomId
+            : undefined;
+        if (sameRoomId(eventRoomId, roomId)) scheduleRefresh();
       })
       .on('presence', { event: 'sync' }, syncPresence)
       .on('presence', { event: 'join' }, syncPresence)
