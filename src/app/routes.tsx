@@ -23,6 +23,21 @@ const MultiplayerMatchPage = lazy(() =>
     default: module.MultiplayerMatchPage,
   })),
 );
+const LudoHomePage = lazy(() =>
+  import('../pages/LudoHomePage').then((module) => ({
+    default: module.LudoHomePage,
+  })),
+);
+const LudoSoloPage = lazy(() =>
+  import('../pages/LudoSoloPage').then((module) => ({
+    default: module.LudoSoloPage,
+  })),
+);
+const LudoRoomPage = lazy(() =>
+  import('../pages/LudoRoomPage').then((module) => ({
+    default: module.LudoRoomPage,
+  })),
+);
 const SinglePlayerConnectFourPage = lazy(() =>
   import('../pages/SinglePlayerConnectFourPage').then((module) => ({
     default: module.SinglePlayerConnectFourPage,
@@ -219,6 +234,30 @@ export function AppRoutes() {
           element={
             <LazyPage>
               <SinglePlayerSpsPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/ludo"
+          element={
+            <LazyPage>
+              <LudoHomePage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/play/ludo/solo"
+          element={
+            <LazyPage>
+              <LudoSoloPage />
+            </LazyPage>
+          }
+        />
+        <Route
+          path="/ludo/rooms/:roomId"
+          element={
+            <LazyPage>
+              <LudoRoomPage />
             </LazyPage>
           }
         />

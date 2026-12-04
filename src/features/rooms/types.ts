@@ -94,4 +94,7 @@ export type RoomOperationInput =
   | { action: 'join'; code: string }
   | { action: 'leave'; roomId: string }
   | { action: 'start'; roomId: string }
-  | { action: 'heartbeat'; roomId: string };
+  | { action: 'heartbeat'; roomId: string }
+  | { action: 'ludo-create' }
+  | { action: 'ludo-start'; roomId: string; fillBots: boolean }
+  | { action: 'ludo-takeover'; roomId: string; color: 'red' | 'green' | 'yellow' | 'blue' };

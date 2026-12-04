@@ -27,6 +27,11 @@ type RoomAction =
   | 'start'
   | 'heartbeat'
   | 'move'
+  | 'ludo-create'
+  | 'ludo-start'
+  | 'ludo-takeover'
+  | 'ludo-roll'
+  | 'ludo-move'
   | 'rematch-request'
   | 'rematch-accept'
   | 'switch-request'
@@ -40,12 +45,19 @@ const actionNames = new Set<RoomAction>([
   'start',
   'heartbeat',
   'move',
+  'ludo-create',
+  'ludo-start',
+  'ludo-takeover',
+  'ludo-roll',
+  'ludo-move',
   'rematch-request',
   'rematch-accept',
   'switch-request',
   'switch-respond',
   'switch-cancel',
 ]);
+
+const ludoColors = ['red', 'green', 'yellow', 'blue'];
 
 function response(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -88,6 +100,7 @@ function actionErrorStatus(code: string): number {
     case 'STALE_STATE':
       return 409;
     case 'NOT_YOUR_TURN':
+    case 'WRONG_PHASE':
     case 'CELL_OCCUPIED':
     case 'CARD_UNAVAILABLE':
     case 'LINE_TAKEN':
@@ -111,6 +124,15 @@ function actionErrorStatus(code: string): number {
       return 404;
     case 'MATCH_NOT_FOUND':
       return 404;
+    case 'SEAT_NOT_FOUND':
+      return 404;
+    case 'SEAT_NOT_HUMAN':
+    case 'SEAT_NOT_DISCONNECTED':
+      return 409;
+    case 'CANNOT_TAKE_OWN_SEAT':
+      return 403;
+    case 'BUSY':
+      return 409;
     case 'ROOM_UNAVAILABLE':
     case 'GAME_OVER':
     case 'GAME_NOT_ACTIVE':
@@ -284,6 +306,73 @@ Deno.serve(async (request: Request) => {
       };
       break;
     }
+    case 'ludo-create': {
+      // Ludo rooms hold 4 seats. The database checks that the Ludo game is enabled.
+      rpcName = 'create_ludo_room';
+      parameters = { p_player_id: playerId };
+      break;
+    }
+    case 'ludo-start': {
+      const roomId = stringValue(body, 'roomId') ?? '';
+      const fillBots = body.fillBots;
+      if (!isUuid(roomId)) {
+        return errorResponse('INVALID_ROOM', 'That room is not available.', 400);
+      }
+      // Host chooses whether empty seats become bots. The database checks the host and the 2-human minimum.
+      if (typeof fillBots !== 'boolean') {
+        return errorResponse('INVALID_REQUEST', 'Check the room request.', 400);
+      }
+      rpcName = 'start_ludo_room';
+      parameters = { p_room_id: roomId, p_player_id: playerId, p_fill_bots: fillBots };
+      break;
+    }
+    case 'ludo-takeover': {
+      const roomId = stringValue(body, 'roomId') ?? '';
+      const color = stringValue(body, 'color') ?? '';
+      if (!isUuid(roomId)) {
+        return errorResponse('INVALID_ROOM', 'That room is not available.', 400);
+      }
+      if (!ludoColors.includes(color)) {
+        return errorResponse('SEAT_NOT_FOUND', 'That seat is not available.', 404);
+      }
+      rpcName = 'ludo_takeover_seat';
+      parameters = { p_room_id: roomId, p_host_id: playerId, p_color: color };
+      break;
+    }
+    case 'ludo-roll':
+    case 'ludo-move': {
+      // Ludo: the dice are rolled on the server. The client only names the token.
+      const matchId = stringValue(body, 'matchId') ?? '';
+      const expectedVersion = body.expectedVersion;
+      if (!isUuid(matchId)) {
+        return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
+      }
+      if (!Number.isInteger(expectedVersion) || (expectedVersion as number) < 0) {
+        return errorResponse(
+          'INVALID_VERSION',
+          'The game state is invalid. Refresh the board.',
+          400,
+        );
+      }
+      let ludoAction: JsonObject;
+      if (action === 'ludo-roll') {
+        ludoAction = { type: 'roll' };
+      } else {
+        const tokenIndex = body.tokenIndex;
+        if (!Number.isInteger(tokenIndex) || (tokenIndex as number) < 0 || (tokenIndex as number) > 3) {
+          return errorResponse('INVALID_TOKEN', 'Choose one of your four tokens.', 400);
+        }
+        ludoAction = { type: 'move', token: tokenIndex };
+      }
+      rpcName = 'ludo_match_action';
+      parameters = {
+        p_match_id: matchId,
+        p_player_id: playerId,
+        p_action: ludoAction,
+        p_expected_version: expectedVersion,
+      };
+      break;
+    }
     case 'rematch-request':
     case 'rematch-accept': {
       const matchId = stringValue(body, 'matchId') ?? '';
@@ -415,13 +504,27 @@ Deno.serve(async (request: Request) => {
       SWITCH_ALREADY_PENDING: 'A game switch is already waiting for an answer.',
       SWITCH_NOT_FOUND: 'That switch request is no longer available.',
       SWITCH_OWN_REQUEST: 'Wait for your buddy to answer your switch request.',
+      INVALID_TOKEN: 'Choose one of your four tokens.',
+      ILLEGAL_TOKEN: 'That token cannot move with this roll. Pick another token.',
+      INVALID_DICE: 'The dice roll is not valid. Roll again.',
+      INVALID_ACTION: 'That Ludo action is not available.',
+      BUSY: 'The game is updating. Try again in a moment.',
+      SEAT_NOT_FOUND: 'That seat is not in this game.',
+      SEAT_NOT_HUMAN: 'That seat is already a bot.',
+      SEAT_NOT_DISCONNECTED: 'That player is still connected. Seats can only be taken over after 45 seconds offline.',
+      CANNOT_TAKE_OWN_SEAT: 'You cannot take over your own seat.',
     };
 
     return errorResponse(
       code,
       messages[code] ?? 'We could not update the room. Please try again.',
       actionErrorStatus(code),
-      result?.match ? { match: result.match } : {},
+      {
+        ...(result?.match ? { match: result.match } : {}),
+        ...(typeof (result as { state_version?: unknown } | null)?.state_version === 'number'
+          ? { state_version: (result as { state_version: number }).state_version }
+          : {}),
+      },
     );
   }
 
