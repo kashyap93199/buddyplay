@@ -61,3 +61,22 @@ export function StonePaperScissorsArt({ className = '' }: ArtProps) {
     </svg>
   );
 }
+
+export function LudoArt({ className = '' }: ArtProps) {
+  return (
+    <svg viewBox="0 0 200 180" className={className} role="img" aria-label="Ludo board with four colored tokens">
+      <rect x="20" y="14" width="160" height="152" rx="16" fill="#0f172a" stroke="#334155" strokeWidth="2" />
+      <rect x="28" y="22" width="64" height="64" rx="10" fill="#ef4444" />
+      <rect x="108" y="22" width="64" height="64" rx="10" fill="#22c55e" />
+      <rect x="28" y="94" width="64" height="64" rx="10" fill="#eab308" />
+      <rect x="108" y="94" width="64" height="64" rx="10" fill="#3b82f6" />
+      <rect x="92" y="22" width="16" height="136" fill="#f8fafc" opacity="0.9" />
+      <rect x="28" y="86" width="144" height="8" fill="#f8fafc" opacity="0.9" />
+      <polygon points="92,86 108,86 100,94" fill="#facc15" />
+      <circle cx="60" cy="54" r="11" fill="#fecaca" stroke="#7f1d1d" strokeWidth="3" />
+      <circle cx="140" cy="54" r="11" fill="#bbf7d0" stroke="#14532d" strokeWidth="3" />
+      <circle cx="60" cy="126" r="11" fill="#fef9c3" stroke="#713f12" strokeWidth="3" />
+      <circle cx="140" cy="126" r="11" fill="#bfdbfe" stroke="#1e3a8a" strokeWidth="3" />
+    </svg>
+  );
+}

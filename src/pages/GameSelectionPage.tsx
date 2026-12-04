@@ -3,6 +3,7 @@ import { BuddyPlayLogo, TicTacToeArt } from '../components/BuddyPlayLogo';
 import { ConnectFourArt } from '../games/connect-four/ConnectFourArt';
 import {
   DotsAndBoxesArt,
+  LudoArt,
   MemoryMatchArt,
   StonePaperScissorsArt,
 } from '../components/NewGameArt';
@@ -15,6 +16,8 @@ type GameCatalogEntry = {
   description: string;
   modes: readonly string[];
   path: string;
+  // Where the "Play with a buddy" button goes. Defaults to the generic room page.
+  multiplayerPath?: string;
   available: boolean;
 };
 
@@ -59,6 +62,15 @@ const gameCatalog: readonly GameCatalogEntry[] = [
     path: '/play/stone-paper-scissors',
     available: true,
   },
+  {
+    id: 'ludo',
+    title: 'Ludo',
+    description: 'Race four tokens home. 2 to 4 players, bots if you need them.',
+    modes: ['Solo', 'Multiplayer'],
+    path: '/play/ludo/solo',
+    multiplayerPath: '/play/ludo',
+    available: true,
+  },
 ];
 
 const comingSoonGames = [
@@ -92,6 +104,9 @@ function GameArt({
   if (gameId === 'stone-paper-scissors') {
     return <StonePaperScissorsArt className={className} />;
   }
+  if (gameId === 'ludo') {
+    return <LudoArt className={className} />;
+  }
   return null;
 }
 
@@ -119,7 +134,7 @@ function AvailableGameCard({ game }: { game: GameCatalogEntry }) {
               Play now
               <span aria-hidden="true">→</span>
             </Link>
-            <Link to="/rooms" className="bp-button bp-button-secondary">
+            <Link to={game.multiplayerPath ?? '/rooms'} className="bp-button bp-button-secondary">
               Play with a buddy
             </Link>
           </div>
