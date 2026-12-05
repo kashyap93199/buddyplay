@@ -278,7 +278,7 @@ export function LudoRoomPage() {
     );
   }
 
-  if (String(room.gameId) !== 'ludo') {
+  if (room.gameId !== 'ludo') {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 px-5 py-8">
         <p className="text-slate-800">This room is for another game.</p>

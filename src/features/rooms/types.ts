@@ -4,7 +4,8 @@ export type GameId =
   | 'connect-four'
   | 'memory-match'
   | 'dots-and-boxes'
-  | 'stone-paper-scissors';
+  | 'stone-paper-scissors'
+  | 'ludo';
 
 export type RoomStatus =
   | 'CREATED'

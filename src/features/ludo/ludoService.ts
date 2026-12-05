@@ -138,37 +138,6 @@ export async function loadLudoState(matchId: string): Promise<LudoPayload | null
   };
 }
 
-// Cheap refresh of the board row. Participants can read their match.
-export async function loadLudoMatchRow(matchId: string): Promise<LudoMatchRow | null> {
-  const supabase = getSupabaseClient();
-  const { data, error } = await supabase
-    .from('matches')
-    .select('id, room_id, status, state_version, turn_deadline, board')
-    .eq('id', matchId)
-    .maybeSingle<{
-      id: string;
-      room_id: string;
-      status: LudoMatchStatus;
-      state_version: number;
-      turn_deadline: string | null;
-      board: LudoState;
-    }>();
-
-  if (error) {
-    throw new LudoError('ROOM_OPERATION_FAILED', ludoMessage('ROOM_OPERATION_FAILED'), 500);
-  }
-  if (!data) return null;
-
-  return {
-    matchId: data.id,
-    roomId: data.room_id,
-    status: data.status,
-    stateVersion: data.state_version,
-    turnDeadline: data.turn_deadline,
-    board: data.board,
-  };
-}
-
 export async function rollLudo(matchId: string, expectedVersion: number): Promise<LudoActionResult> {
   const raw = await invokeRoom<Record<string, unknown>>({
     action: 'ludo-roll',

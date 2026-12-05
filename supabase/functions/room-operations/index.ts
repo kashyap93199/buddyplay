@@ -95,6 +95,7 @@ function actionErrorStatus(code: string): number {
     case 'ROOM_EXPIRED':
       return 410;
     case 'ROOM_FULL':
+    case 'ALREADY_IN_ANOTHER_ROOM':
     case 'GAME_IN_PROGRESS':
     case 'GAME_ALREADY_STARTED':
     case 'ROOM_NOT_READY':
@@ -492,7 +493,8 @@ Deno.serve(async (request: Request) => {
       PLAYER_NOT_FOUND: 'Your temporary player is not available. Start again.',
       ROOM_NOT_FOUND: 'We could not find that room. Check the code and try again.',
       ROOM_EXPIRED: 'This room has expired. Ask your buddy for a new code.',
-      ROOM_FULL: 'This room already has two players.',
+      ROOM_FULL: 'This room is full.',
+      ALREADY_IN_ANOTHER_ROOM: 'Leave your current room before joining another.',
       GAME_IN_PROGRESS: 'This game has already started.',
       ROOM_UNAVAILABLE: 'This room is no longer available.',
       ROOM_NOT_READY: 'The room needs two players before the game can start.',

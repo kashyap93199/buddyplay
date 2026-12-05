@@ -44,6 +44,12 @@ export const GAME_META: Record<GameId, GameMeta> = {
     accent: 'orange',
     tagline: 'Best of five. First to three round wins.',
   },
+  'ludo': {
+    id: 'ludo',
+    title: 'Ludo',
+    accent: 'teal',
+    tagline: 'Race four tokens home. Up to four players.',
+  },
 };
 
 export function gameTitle(gameId: GameId): string {
