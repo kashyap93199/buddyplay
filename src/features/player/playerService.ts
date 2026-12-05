@@ -1,4 +1,5 @@
 import { getSupabaseClient } from '../../services/supabase/client';
+import { getAnonymousCaptchaToken } from './captcha';
 import { toPlayer, type Player, type PlayerRow } from './types';
 import { validateDisplayName } from './validation';
 
@@ -93,7 +94,10 @@ async function clearInvalidLocalSession(operation: string): Promise<void> {
 
 async function startAnonymousSession(operation: string): Promise<string> {
   const supabase = getSupabaseClient();
-  const { data, error } = await supabase.auth.signInAnonymously();
+  const captchaToken = await getAnonymousCaptchaToken();
+  const { data, error } = await supabase.auth.signInAnonymously(
+    captchaToken ? { options: { captchaToken } } : undefined,
+  );
 
   if (error || !data.user?.id) {
     logIdentityFailure(`${operation}: anonymous sign-in`, error, {

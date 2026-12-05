@@ -85,7 +85,7 @@ export function BuddyPlayLogo({
           compact ? 'text-xl' : 'text-3xl sm:text-4xl'
         }`}
       >
-        <span className="text-[var(--color-bp-text)]">Buddy</span>
+        <span className="bp-wordmark-buddy text-[var(--color-bp-text)]">Buddy</span>
         <span className="bp-wordmark-play">Play</span>
       </span>
       {!compact ? (

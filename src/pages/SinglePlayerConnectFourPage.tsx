@@ -73,7 +73,7 @@ export function SinglePlayerConnectFourPage() {
       : 'Drop a disc in any column that is not full.';
 
   return (
-    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+    <main className="pd-game pd-game--connect-four bp-page px-5 py-6 sm:px-8 sm:py-8">
       <div className="bp-enter mx-auto w-full max-w-lg">
         <div className="flex items-center justify-between gap-4">
           <Link to="/play/connect-four" className="bp-link">

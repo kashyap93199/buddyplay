@@ -15,7 +15,7 @@ type Props = {
 // Layout only. Red top-left, green top-right, blue bottom-left, yellow bottom-right on every screen size.
 export function LudoTable({ header, seats, board, controls, overlay }: Props) {
   return (
-    <div className="ludo-screen">
+    <div className="ludo-screen pd-ludo pd-game pd-game--ludo">
       <div className="ludo-header">{header}</div>
       <div className="ludo-table">
         <div className="ludo-slot ludo-area-red">{seats.red}</div>

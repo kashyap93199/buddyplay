@@ -7,7 +7,7 @@ import {
   useLocation,
   useParams,
 } from 'react-router-dom';
-import { LoadingState } from '../components/LoadingState';
+import { GameLoading } from '../components/GameLoading';
 import { RouteErrorBoundary } from '../components/RouteErrorBoundary';
 import { usePlayer } from '../features/player/usePlayer';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -91,8 +91,8 @@ const TicTacToeDetailPage = lazy(() =>
 
 function RouteLoading() {
   return (
-    <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-      <LoadingState label="Loading…" />
+    <main className="pd-game bp-page flex min-h-dvh items-center justify-center px-6">
+      <GameLoading label="Loading…" />
     </main>
   );
 }
@@ -124,8 +124,8 @@ function RequirePlayer() {
 
   if (isLoading) {
     return (
-      <main className="flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Getting your player ready…" />
+      <main className="pd-home bp-page flex min-h-dvh items-center justify-center px-6">
+        <GameLoading label="Getting your player ready…" />
       </main>
     );
   }

@@ -6,6 +6,13 @@ export const CHOICE_ART: Record<SpsChoice, { emoji: string; label: string }> = {
   scissors: { emoji: '✌️', label: 'Scissors' },
 };
 
+// 3D hand art for each choice (WebP, in public/art).
+const CHOICE_IMAGE: Record<SpsChoice, string> = {
+  stone: '/art/sps-rock.webp',
+  paper: '/art/sps-paper.webp',
+  scissors: '/art/sps-scissors.webp',
+};
+
 const CHOICES: readonly SpsChoice[] = ['stone', 'paper', 'scissors'];
 export const SPS_WINS_NEEDED = 3;
 
@@ -41,39 +48,33 @@ export function SpsPanel({
   }
 
   return (
-    <div className="sps-panel space-y-5">
-      <div className="sps-scoreboard grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl p-4 text-center">
+    <div className="pd-sps">
+      <div className="pd-sps-score">
         <div className="min-w-0">
-          <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-[#fdba74]">{viewerName}</p>
-          <p className="sps-score text-4xl font-extrabold">{myScore}</p>
+          <p className="pd-sps-name pd-sps-name--you">{viewerName}</p>
+          <p className="pd-sps-num">{myScore}</p>
         </div>
         <div className="flex flex-col items-center">
-          <span className="sps-vs text-xs font-extrabold tracking-[0.2em]">VS</span>
-          <span className="mt-1 text-[0.65rem] font-bold uppercase tracking-[0.12em] text-[var(--color-bp-subtle)]">
-            Race to {SPS_WINS_NEEDED}
-          </span>
+          <span className="pd-sps-vs">VS</span>
+          <span className="pd-sps-race">Race to {SPS_WINS_NEEDED}</span>
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs font-bold uppercase tracking-[0.14em] text-[var(--color-bp-muted)]">{opponentName}</p>
-          <p className="sps-score text-4xl font-extrabold">{theirScore}</p>
+          <p className="pd-sps-name pd-sps-name--them">{opponentName}</p>
+          <p className="pd-sps-num">{theirScore}</p>
         </div>
       </div>
 
-      <div className="space-y-2 text-center" aria-live="polite">
+      <div className="pd-sps-status" aria-live="polite">
         {myPicked ? (
-          <p className="text-sm font-bold text-[#fdba74]">
-            Pick locked in. Waiting for {opponentName}…
-          </p>
+          <p>Pick locked in. Waiting for {opponentName}…</p>
         ) : theirPicked ? (
-          <p className="text-sm font-bold text-[var(--color-bp-text)]">
-            {opponentName} has picked. Your move.
-          </p>
+          <p>{opponentName} has picked. Your move.</p>
         ) : (
-          <p className="text-sm font-bold text-[var(--color-bp-text)]">Choose your move</p>
+          <p>Choose your move</p>
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-3" role="group" aria-label="Choose stone, paper, or scissors">
+      <div className="pd-sps-choices" role="group" aria-label="Choose stone, paper, or scissors">
         {CHOICES.map((choice) => {
           const art = CHOICE_ART[choice];
           const locked = disabled || myPicked;
@@ -84,43 +85,47 @@ export function SpsPanel({
               disabled={locked}
               onClick={() => onChoose(choice)}
               aria-label={art.label}
-              className="sps-choice flex flex-col items-center justify-center gap-1 rounded-2xl px-2 py-4 sm:py-5"
+              className={`pd-sps-choice pd-sps-choice--${choice}`}
             >
-              <span aria-hidden="true" className="text-4xl sm:text-5xl">
-                {art.emoji}
-              </span>
-              <span className="text-xs font-extrabold uppercase tracking-[0.12em] text-[var(--color-bp-text)]">
-                {art.label}
-              </span>
+              <img className="pd-sps-img" src={CHOICE_IMAGE[choice]} alt="" aria-hidden="true" decoding="async" width={900} height={900} />
+              <span className="pd-sps-label">{art.label}</span>
             </button>
           );
         })}
       </div>
 
       {lastRound ? (
-        <div className="sps-last rounded-2xl p-4 text-center" aria-label="Last round">
-          <p className="text-[0.65rem] font-bold uppercase tracking-[0.14em] text-[#fdba74]">Last round</p>
+        <div className="pd-sps-last" aria-label="Last round">
+          <p className="pd-sps-kicker">Last round</p>
           <div className="mt-2 flex items-center justify-center gap-4">
-            <span className="text-3xl" aria-label={`${viewerName}: ${CHOICE_ART[lastRound[viewerSeat]].label}`}>
-              {CHOICE_ART[lastRound[viewerSeat]].emoji}
-            </span>
-            <span className="text-xs font-bold text-[var(--color-bp-subtle)]">vs</span>
-            <span className="text-3xl" aria-label={`${opponentName}: ${CHOICE_ART[lastRound[opponentSeat]].label}`}>
-              {CHOICE_ART[lastRound[opponentSeat]].emoji}
-            </span>
+            <img
+              className="pd-sps-thumb"
+              src={CHOICE_IMAGE[lastRound[viewerSeat]]}
+              alt={`${viewerName}: ${CHOICE_ART[lastRound[viewerSeat]].label}`}
+              width={64}
+              height={64}
+            />
+            <span className="pd-sps-vs-small">vs</span>
+            <img
+              className="pd-sps-thumb"
+              src={CHOICE_IMAGE[lastRound[opponentSeat]]}
+              alt={`${opponentName}: ${CHOICE_ART[lastRound[opponentSeat]].label}`}
+              width={64}
+              height={64}
+            />
           </div>
-          <p className="mt-2 text-sm font-semibold text-[var(--color-bp-muted)]">{resultFor(lastRound)}</p>
+          <p className="mt-2 text-sm font-semibold">{resultFor(lastRound)}</p>
           {recent.length > 1 ? (
             <ol className="mt-3 flex flex-wrap justify-center gap-1.5" aria-label="Recent rounds">
               {recent.slice(1).map((round, index) => (
                 <li
                   key={`${board.history.length}-${index}`}
-                  className={`sps-chip rounded-lg px-2 py-1 text-xs font-bold ${
+                  className={`pd-sps-chip ${
                     round.winner === null
-                      ? 'sps-chip-tie'
+                      ? 'pd-sps-chip--tie'
                       : round.winner === viewerSeat
-                        ? 'sps-chip-win'
-                        : 'sps-chip-loss'
+                        ? 'pd-sps-chip--win'
+                        : 'pd-sps-chip--loss'
                   }`}
                 >
                   {CHOICE_ART[round[viewerSeat]].emoji} {CHOICE_ART[round[opponentSeat]].emoji}

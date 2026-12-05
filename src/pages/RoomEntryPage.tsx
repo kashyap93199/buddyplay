@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
-import { LoadingState } from '../components/LoadingState';
+import { GameLoading } from '../components/GameLoading';
 import { usePlayer } from '../features/player/usePlayer';
 import { createRoom, joinRoom, RoomOperationError } from '../features/rooms';
 import type { GameId } from '../features/rooms/types';
@@ -21,6 +21,8 @@ const playableGames: readonly GameId[] = [
   'dots-and-boxes',
   'stone-paper-scissors',
 ];
+
+const CODE_INPUT_ID = 'room-code-input';
 
 export function RoomEntryPage() {
   const { player, isLoading } = usePlayer();
@@ -43,23 +45,21 @@ export function RoomEntryPage() {
 
   if (isLoading) {
     return (
-      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Getting your player ready…" />
+      <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-6">
+        <GameLoading label="Getting your player ready…" />
       </main>
     );
   }
 
   if (!player) {
     return (
-      <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10">
-        <section className="bp-panel w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
+      <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-5 py-10">
+        <section className="pd-panel w-full max-w-md p-6 text-center sm:p-8">
           <div className="flex justify-center">
             <BuddyPlayLogo />
           </div>
-          <h1 className="mt-6 text-2xl font-extrabold tracking-[-0.035em] text-[var(--color-bp-text)]">
-            Choose your display name first
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--color-bp-muted)]">
+          <h1 className="pd-setup-title mt-6">Choose your display name first</h1>
+          <p className="pd-setup-lede mx-auto mt-3">
             We’ll use your temporary player for this room.
           </p>
           <Button className="mt-6 w-full" onClick={() => navigate('/setup')}>
@@ -68,6 +68,10 @@ export function RoomEntryPage() {
         </section>
       </main>
     );
+  }
+
+  function focusCodeInput() {
+    document.getElementById(CODE_INPUT_ID)?.focus();
   }
 
   async function handleCreate() {
@@ -93,11 +97,14 @@ export function RoomEntryPage() {
 
   async function handleJoin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (activeAction !== null) return;
     setError(null);
 
     const normalizedCode = code.trim().toUpperCase();
     if (!isValidRoomCode(normalizedCode)) {
+      // Wrong or short code: say what is wrong and put the cursor back in the box.
       setFieldError('Enter the 6-character code from your buddy.');
+      focusCodeInput();
       return;
     }
 
@@ -121,25 +128,26 @@ export function RoomEntryPage() {
   }
 
   return (
-    <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10 sm:px-8">
-      <div className="bp-enter w-full max-w-md">
-        <div className="mb-7 flex justify-center">
+    <main className="pd-game pd-game--multiplayer bp-page px-5 py-6 sm:px-8 sm:py-8">
+      <div className="bp-enter mx-auto w-full max-w-md">
+        <Link to="/play" className="pd-back">
+          <span aria-hidden="true">←</span> All games
+        </Link>
+
+        <div className="mt-6 flex justify-center">
           <BuddyPlayLogo />
         </div>
 
         <section
-          className="bp-panel rounded-3xl p-6 sm:p-8"
+          className="pd-panel mt-6 p-6 sm:p-8"
           aria-labelledby="room-entry-title"
         >
           <div className="text-center">
-            <span className="bp-badge bp-badge-cyan">Multiplayer</span>
-            <h1
-              id="room-entry-title"
-              className="mt-4 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)]"
-            >
+            <span className="pd-chip pd-chip-accent">Multiplayer</span>
+            <h1 id="room-entry-title" className="pd-setup-title mt-4">
               Play with a buddy
             </h1>
-            <p className="mt-3 text-sm leading-6 text-[var(--color-bp-muted)]">
+            <p className="pd-setup-lede mx-auto mt-3">
               Hi {player.displayName}! Create a private room or enter your
               buddy’s code.
             </p>
@@ -151,57 +159,31 @@ export function RoomEntryPage() {
             </div>
           ) : null}
 
-          <div className="mt-7 rounded-2xl border border-[rgb(121_87_255/0.22)] bg-[rgb(121_87_255/0.07)] p-5">
-            <div className="flex items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[rgb(121_87_255/0.24)] bg-[rgb(121_87_255/0.12)] text-[#c7b8ff]"
-              >
-                <svg
-                  className="size-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <path
-                    d="M12 5v14M5 12h14"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-[var(--color-bp-text)]">
-                  Start a private room
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-[var(--color-bp-muted)]">
-                  You’ll get a six-character code to share with one buddy.
-                </p>
-              </div>
-            </div>
+          <div className="pd-room-create mt-7">
+            <h2>Start a private room</h2>
+            <p>You’ll get a six-character code to share with one buddy.</p>
             <Button
               type="button"
               isLoading={activeAction === 'create'}
               loadingLabel="Creating room…"
               disabled={activeAction !== null}
               onClick={handleCreate}
-              className="mt-4 w-full"
+              className="pd-setup-submit mt-4 w-full"
             >
               {roomGame === 'tic-tac-toe' ? 'Create a room' : `Create a ${gameTitle(roomGame)} room`}
               <span aria-hidden="true">→</span>
             </Button>
           </div>
 
-          <div className="my-6 flex items-center gap-3" aria-hidden="true">
-            <span className="bp-divider flex-1" />
-            <span className="text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-[var(--color-bp-subtle)]">
-              or join with code
-            </span>
-            <span className="bp-divider flex-1" />
+          <div className="mt-7 flex items-center gap-3" aria-hidden="true">
+            <span className="pd-setup-rule flex-1" />
+            <span className="pd-setup-tag">Or join with code</span>
+            <span className="pd-setup-rule flex-1" />
           </div>
 
-          <form onSubmit={handleJoin} noValidate>
+          <form onSubmit={handleJoin} noValidate className="mt-6">
             <Input
+              id={CODE_INPUT_ID}
               label="Room code"
               name="roomCode"
               type="text"
@@ -218,6 +200,7 @@ export function RoomEntryPage() {
               autoCapitalize="characters"
               spellCheck={false}
               inputMode="text"
+              enterKeyHint="go"
               maxLength={6}
               disabled={activeAction !== null}
               required
@@ -236,7 +219,7 @@ export function RoomEntryPage() {
           </form>
         </section>
 
-        <p className="mt-5 text-center text-xs text-[var(--color-bp-subtle)]">
+        <p className="pd-setup-note mt-5 text-center">
           Two players. One room. No spectators.
         </p>
       </div>

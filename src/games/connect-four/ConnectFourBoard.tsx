@@ -29,51 +29,58 @@ export function ConnectFourBoard({
   const winning = new Set(winningLine ?? []);
 
   return (
-    <div className="bp-c4" role="group" aria-label="Connect Four board">
-      <div className="bp-c4-drop-row">
-        {columnLabels.map((label, column) => {
-          const canDrop = !disabled && open.has(column);
-          return (
-            <button
-              key={label}
-              type="button"
-              className="bp-c4-drop"
-              disabled={!canDrop}
-              aria-label={`Drop a disc in ${label}`}
-              onClick={() => onMove(column)}
-            >
-              <span aria-hidden="true">▼</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="bp-c4-frame">
-        {Array.from({ length: ROWS }, (_, row) =>
-          Array.from({ length: COLUMNS }, (_, column) => {
-            const index = row * COLUMNS + column;
-            const disc = board[index];
-            const classes = ['bp-c4-slot'];
-            if (disc === 'R') classes.push('bp-c4-red');
-            if (disc === 'Y') classes.push('bp-c4-yellow');
-            if (winning.has(index)) classes.push('bp-c4-win');
+    <div className="pd-stage pd-stage--c4" role="group" aria-label="Connect Four board">
+      <div className="pd-c4">
+        <div className="pd-c4-drops">
+          {columnLabels.map((label, column) => {
+            const canDrop = !disabled && open.has(column);
             return (
-              <span
-                key={index}
-                className={classes.join(' ')}
-                role="presentation"
-                data-cell={index}
-                aria-label={
-                  disc === 'R'
-                    ? 'Red disc'
-                    : disc === 'Y'
-                      ? 'Yellow disc'
-                      : 'Empty slot'
-                }
-              />
+              <button
+                key={label}
+                type="button"
+                className="pd-c4-drop"
+                disabled={!canDrop}
+                aria-label={`Drop a disc in ${label}`}
+                onClick={() => onMove(column)}
+              >
+                <span className="pd-c4-arrow" aria-hidden="true" />
+              </button>
             );
-          }),
-        )}
+          })}
+        </div>
+
+        <div className="pd-c4-frame">
+          {Array.from({ length: ROWS }, (_, row) =>
+            Array.from({ length: COLUMNS }, (_, column) => {
+              const index = row * COLUMNS + column;
+              const disc = board[index];
+              const slotClass = `pd-c4-slot ${winning.has(index) ? 'pd-c4-slot--win' : ''}`;
+              const discClass =
+                disc === 'R'
+                  ? 'pd-c4-disc pd-c4-disc--red'
+                  : disc === 'Y'
+                    ? 'pd-c4-disc pd-c4-disc--yellow'
+                    : '';
+              return (
+                <span
+                  key={index}
+                  className={slotClass}
+                  role="presentation"
+                  data-cell={index}
+                  aria-label={
+                    disc === 'R'
+                      ? 'Red disc'
+                      : disc === 'Y'
+                        ? 'Yellow disc'
+                        : 'Empty slot'
+                  }
+                >
+                  {discClass ? <span className={discClass} aria-hidden="true" /> : null}
+                </span>
+              );
+            }),
+          )}
+        </div>
       </div>
     </div>
   );

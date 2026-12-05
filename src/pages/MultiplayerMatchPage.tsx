@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
-import { LoadingState } from '../components/LoadingState';
+import { GameLoading } from '../components/GameLoading';
 import {
   ConnectionPill,
   GameStatus,
@@ -445,7 +445,7 @@ export function MultiplayerMatchPage() {
   if (isPlayerLoading) {
     return (
       <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Getting your player ready…" />
+        <GameLoading label="Getting your player ready…" />
       </main>
     );
   }
@@ -461,7 +461,7 @@ export function MultiplayerMatchPage() {
   if (loadState === 'loading') {
     return (
       <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Opening the game…" />
+        <GameLoading label="Opening the game…" />
       </main>
     );
   }
@@ -642,7 +642,7 @@ export function MultiplayerMatchPage() {
   };
 
   return (
-    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+    <main className={`pd-game pd-game--${match.gameId} bp-page px-5 py-6 sm:px-8 sm:py-8`}>
       <div className="bp-enter mx-auto w-full max-w-lg">
         <div className="flex items-center justify-between gap-4">
           <Link to={`/rooms/${roomId}`} className="bp-link">

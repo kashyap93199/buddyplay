@@ -63,7 +63,7 @@ export function SinglePlayerSpsPage() {
   };
 
   return (
-    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+    <main className="pd-game pd-game--stone-paper-scissors bp-page px-5 py-6 sm:px-8 sm:py-8">
       <div className="bp-enter mx-auto w-full max-w-lg">
         <div className="flex items-center justify-between gap-4">
           <Link to="/play/stone-paper-scissors" className="bp-link">

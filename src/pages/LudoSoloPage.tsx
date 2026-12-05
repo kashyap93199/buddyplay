@@ -206,7 +206,7 @@ export function LudoSoloPage() {
 
   if (bots === null || !game) {
     return (
-      <div className="ludo-screen">
+      <div className="ludo-screen pd-ludo pd-game pd-game--ludo">
         <div className="ludo-header">
           <h1>Ludo · Solo</h1>
           <Link to="/play" className="text-sm font-semibold text-white/80 underline">

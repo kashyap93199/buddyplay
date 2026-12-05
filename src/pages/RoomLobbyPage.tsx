@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
-import { LoadingState } from '../components/LoadingState';
+import { GameLoading } from '../components/GameLoading';
 import {
   ConnectionPill,
   InitialsAvatar,
@@ -94,15 +94,15 @@ function LobbyContent() {
 
   if (isLoading) {
     return (
-      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Opening the room…" />
+      <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-6">
+        <GameLoading label="Opening the room…" />
       </main>
     );
   }
 
   if (!room) {
     return (
-      <main className="bp-page flex min-h-dvh items-center justify-center px-5 py-10">
+      <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-5 py-10">
         <section className="bp-panel w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
           <div className="flex justify-center">
             <BuddyPlayLogo />
@@ -122,7 +122,7 @@ function LobbyContent() {
   }
 
   return (
-    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
+    <main className="pd-game pd-game--multiplayer bp-page px-5 py-6 sm:px-8 sm:py-8">
       <div className="bp-enter mx-auto w-full max-w-xl">
         <nav className="flex items-center justify-between gap-4">
           <BuddyPlayLogo compact />
@@ -358,8 +358,8 @@ export function RoomLobbyPage() {
 
   if (isLoading) {
     return (
-      <main className="bp-page flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Getting your player ready…" />
+      <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-6">
+        <GameLoading label="Getting your player ready…" />
       </main>
     );
   }

@@ -1,13 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BuddyPlayLogo, TicTacToeArt } from '../components/BuddyPlayLogo';
-import { ConnectFourArt } from '../games/connect-four/ConnectFourArt';
-import {
-  DotsAndBoxesArt,
-  LudoArt,
-  MemoryMatchArt,
-  StonePaperScissorsArt,
-} from '../components/NewGameArt';
-import { SectionHeading } from '../components/PlayerCard';
+import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { usePlayer } from '../features/player/usePlayer';
 
 type GameCatalogEntry = {
@@ -78,206 +70,181 @@ const comingSoonGames = [
     id: 'quick-draw',
     title: 'Quick Draw',
     description: 'Fast rounds. Sharp instincts.',
-    accent: 'cyan',
+    art: '/art/card-quick-draw.webp',
   },
 ] as const;
 
-function GameArt({
-  gameId,
-  className = '',
-}: {
-  gameId: string;
-  className?: string;
-}) {
-  if (gameId === 'tic-tac-toe') {
-    return <TicTacToeArt className={className} />;
-  }
-  if (gameId === 'connect-four') {
-    return <ConnectFourArt className={className} />;
-  }
-  if (gameId === 'memory-match') {
-    return <MemoryMatchArt className={className} />;
-  }
-  if (gameId === 'dots-and-boxes') {
-    return <DotsAndBoxesArt className={className} />;
-  }
-  if (gameId === 'stone-paper-scissors') {
-    return <StonePaperScissorsArt className={className} />;
-  }
-  if (gameId === 'ludo') {
-    return <LudoArt className={className} />;
-  }
-  return null;
-}
+const cardArt: Record<string, string> = {
+  'tic-tac-toe': '/art/card-tic-tac-toe.webp',
+  'connect-four': '/art/card-connect-four.webp',
+  'memory-match': '/art/card-memory-match.webp',
+  'dots-and-boxes': '/art/card-dots-and-boxes.webp',
+  'stone-paper-scissors': '/art/card-stone-paper-scissors.webp',
+  ludo: '/art/card-ludo.webp',
+};
 
-function AvailableGameCard({ game }: { game: GameCatalogEntry }) {
+// Each card gets a colour theme and a layout size so the grid feels varied.
+const cardTheme: Record<string, { tone: string; size: string; chip: string }> = {
+  'tic-tac-toe': { tone: 'tangerine', size: 'wide', chip: 'Classic' },
+  'connect-four': { tone: 'blue', size: 'narrow', chip: 'Strategy' },
+  'memory-match': { tone: 'violet', size: 'narrow', chip: 'Memory' },
+  'dots-and-boxes': { tone: 'cyan', size: 'wide', chip: 'Puzzle' },
+  'stone-paper-scissors': { tone: 'mint', size: 'half', chip: 'Quick' },
+  ludo: { tone: 'lemon', size: 'half', chip: 'Race' },
+};
+
+function GameCard({ game }: { game: GameCatalogEntry }) {
+  const theme = cardTheme[game.id] ?? { tone: 'blue', size: 'half', chip: 'Game' };
+  const sizeClass =
+    theme.size === 'wide' ? 'pd-card--wide' : theme.size === 'narrow' ? 'pd-card--narrow' : 'pd-card--half';
   return (
-    <article className="bp-panel bp-panel-interactive overflow-hidden rounded-2xl">
-      <div className="grid gap-0 sm:grid-cols-[minmax(0,1fr)_11rem]">
-        <div className="p-5 sm:p-7">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="bp-badge bp-badge-violet">Featured</span>
-            {game.modes.map((mode) => (
-              <span key={mode} className="bp-badge">
-                {mode}
-              </span>
-            ))}
-          </div>
-          <h3 className="mt-4 text-2xl font-extrabold tracking-[-0.035em] text-[var(--color-bp-text)] sm:text-3xl">
-            {game.title}
-          </h3>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-[var(--color-bp-muted)]">
-            {game.description}
-          </p>
-          <div className="mt-6 grid gap-3 sm:max-w-sm sm:grid-cols-2">
-            <Link to={game.path} className="bp-button bp-button-primary">
-              Play now
-              <span aria-hidden="true">→</span>
-            </Link>
-            <Link to={game.multiplayerPath ?? '/rooms'} className="bp-button bp-button-secondary">
-              Play with a buddy
-            </Link>
-          </div>
+    <article className={`pd-card pd-card--${theme.tone} ${sizeClass}`}>
+      <div className="pd-card-art">
+        <img src={cardArt[game.id]} alt="" loading="lazy" decoding="async" width={900} height={491} />
+        <span className="pd-card-stripe" aria-hidden="true" />
+      </div>
+      <div className="pd-card-body">
+        <div className="pd-chips">
+          <span className="pd-chip pd-chip-accent">{theme.chip}</span>
+          {game.modes.map((mode) => (
+            <span key={mode} className="pd-chip">
+              {mode}
+            </span>
+          ))}
         </div>
-        <div className="flex items-center justify-center border-t border-[var(--color-bp-border)] bg-[rgb(8_11_22/0.2)] p-5 sm:border-l sm:border-t-0">
-          <GameArt gameId={game.id} className="w-full max-w-[10.5rem]" />
+        <h3 className="pd-card-title">{game.title}</h3>
+        <p className="pd-card-desc">{game.description}</p>
+        <div className="pd-card-actions">
+          <Link to={game.path} className="pd-btn pd-btn-tangerine">
+            Play now <span aria-hidden="true">→</span>
+          </Link>
+          <Link to={game.multiplayerPath ?? '/rooms'} className="pd-btn pd-btn-paper">
+            With a buddy
+          </Link>
         </div>
       </div>
     </article>
   );
 }
 
-function ComingSoonCard({
-  title,
-  description,
-  accent,
-}: {
-  title: string;
-  description: string;
-  accent: 'violet' | 'cyan';
-}) {
-  return (
-    <article className="relative overflow-hidden rounded-2xl border border-[var(--color-bp-border)] bg-[rgb(18_26_45/0.44)] p-5">
-      <div
-        aria-hidden="true"
-        className={`absolute -right-10 -top-10 size-28 rounded-full blur-3xl ${
-          accent === 'violet'
-            ? 'bg-[var(--color-bp-primary)] opacity-[0.09]'
-            : 'bg-[var(--color-bp-cyan)] opacity-[0.07]'
-        }`}
-      />
-      <div className="relative">
-        <div className="flex items-start justify-between gap-3">
-          <div
-            aria-hidden="true"
-            className={`flex size-11 items-center justify-center rounded-xl border ${
-              accent === 'violet'
-                ? 'border-[rgb(121_87_255/0.2)] bg-[rgb(121_87_255/0.08)] text-[#b8a5ff]'
-                : 'border-[rgb(54_200_255/0.18)] bg-[rgb(54_200_255/0.07)] text-[var(--color-bp-cyan)]'
-            }`}
-          >
-            <svg
-              className="size-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="1.7"
-            >
-              <rect x="4" y="4" width="16" height="16" rx="4" />
-              <path d="M8 12h8M12 8v8" strokeLinecap="round" />
-            </svg>
-          </div>
-          <span className="bp-badge">Coming soon</span>
-        </div>
-        <h3 className="mt-4 text-base font-bold text-[var(--color-bp-text)]">
-          {title}
-        </h3>
-        <p className="mt-1.5 text-sm leading-6 text-[var(--color-bp-subtle)]">
-          {description}
-        </p>
-      </div>
-    </article>
-  );
-}
+const steps = [
+  { title: 'Choose a game', text: 'Pick from the district. Each game plays solo or with a buddy.', art: '/art/step-choose.webp' },
+  { title: 'Invite a buddy', text: 'Share your room code. No account needed to join.', art: '/art/step-invite.webp' },
+  { title: 'Play and win', text: 'Take turns, race the clock, and see who ranks first.', art: null },
+];
 
 export function GameSelectionPage() {
   const { player } = usePlayer();
   const displayName = player?.displayName ?? 'Buddy';
 
   return (
-    <main className="bp-page px-5 py-6 sm:px-8 sm:py-8">
-      <div className="bp-enter mx-auto w-full max-w-5xl">
-        <nav className="flex items-center justify-between gap-4" aria-label="Main">
+    <main className="pd-home bp-page px-5 py-6 sm:px-8 sm:py-8">
+      <div className="bp-enter mx-auto w-full max-w-6xl">
+        <nav className="pd-nav" aria-label="Main">
           <BuddyPlayLogo />
-          <div className="flex items-center gap-3">
-            <span className="hidden text-right sm:block">
-              <span className="block max-w-40 truncate text-sm font-semibold text-[var(--color-bp-text)]">
-                {displayName}
-              </span>
-              <span className="mt-0.5 block text-xs text-[var(--color-bp-subtle)]">
-                Ready to play
-              </span>
+          <div className="pd-nav-links" aria-label="Sections">
+            <a className="pd-nav-link" href="#games">Games</a>
+            <a className="pd-nav-link" href="#how-it-works">How it works</a>
+            <a className="pd-nav-link" href="#coming-soon">Coming soon</a>
+          </div>
+          <div className="pd-nav-profile">
+            <span className="pd-name hidden text-right sm:block">
+              <span className="block max-w-40 truncate text-sm font-bold">{displayName}</span>
+              <span className="block text-xs opacity-70">Ready to play</span>
             </span>
-            <span
-              aria-hidden="true"
-              className="bp-avatar size-10 text-sm"
-            >
+            <span aria-hidden="true" className="pd-avatar">
               {Array.from(displayName)[0]?.toUpperCase() ?? 'B'}
             </span>
           </div>
         </nav>
 
-        <header className="pb-8 pt-12 text-center sm:pb-10 sm:pt-16">
-          <span className="bp-badge bp-badge-cyan">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--color-bp-cyan)]"
-            />
-            Your game night, anywhere
-          </span>
-          <h1 className="mx-auto mt-5 max-w-2xl text-4xl font-extrabold tracking-[-0.05em] text-[var(--color-bp-text)] sm:text-5xl">
-            Pick a game.
-            <span className="block text-[#b8a5ff]">Bring your buddy.</span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-[var(--color-bp-muted)] sm:text-base">
-            {player
-              ? `Good to see you, ${player.displayName}. Jump into a quick round or invite a friend.`
-              : 'Jump into a quick round or invite a friend. No account needed.'}
-          </p>
+        <header className="pd-hero">
+          <div>
+            <span className="pd-eyebrow">
+              <span aria-hidden="true" className="pd-eyebrow-dot" />
+              Your game night, anywhere
+            </span>
+            <h1>
+              Pick a game.
+              <span className="pd-accent block">Bring your buddy.</span>
+            </h1>
+            <p className="pd-lede">
+              {player
+                ? `Good to see you, ${player.displayName}. Jump into a quick round or invite a friend.`
+                : 'Jump into a quick round or invite a friend. No account needed.'}
+            </p>
+            <div className="pd-hero-actions">
+              <a href="#games" className="pd-btn pd-btn-tangerine">
+                Start playing <span aria-hidden="true">→</span>
+              </a>
+              <a href="#how-it-works" className="pd-btn pd-btn-paper">How it works</a>
+            </div>
+          </div>
+          <div className="pd-hero-art">
+            <img src="/art/hero.webp" alt="" width={900} height={491} decoding="async" fetchPriority="high" />
+          </div>
         </header>
 
-        <section aria-labelledby="available-games">
-          <SectionHeading
-            title="Available now"
-            action={
-              <span className="text-xs text-[var(--color-bp-subtle)]">
-                {gameCatalog.length} game
-              </span>
-            }
-          />
-          <div className="mt-4 space-y-4">
+        <section id="games" aria-labelledby="available-games">
+          <div className="pd-section-head">
+            <h2 id="available-games" className="pd-section-title">Available now</h2>
+            <span className="pd-section-sub">{gameCatalog.length} games to play</span>
+          </div>
+          <div className="pd-district">
             {gameCatalog.map((game) => (
-              <AvailableGameCard key={game.id} game={game} />
+              <GameCard key={game.id} game={game} />
             ))}
           </div>
         </section>
 
-        <section className="mt-10" aria-labelledby="coming-soon-games">
-          <SectionHeading title="Coming soon" />
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {comingSoonGames.map((game) => (
-              <ComingSoonCard key={game.id} {...game} />
+        <section id="how-it-works" aria-labelledby="how-title">
+          <div className="pd-section-head">
+            <h2 id="how-title" className="pd-section-title">How it works</h2>
+            <span className="pd-section-sub">Three steps to game night</span>
+          </div>
+          <div className="pd-steps">
+            {steps.map((step, index) => (
+              <article key={step.title} className="pd-step">
+                {step.art ? (
+                  <div className="pd-step-art">
+                    <img src={step.art} alt="" loading="lazy" decoding="async" width={900} height={491} />
+                  </div>
+                ) : (
+                  <div className="pd-step-art pd-step-art--plain" aria-hidden="true" />
+                )}
+                <span className="pd-step-num" aria-hidden="true">{index + 1}</span>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </article>
             ))}
           </div>
         </section>
 
-        <footer className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--color-bp-border)] py-6 text-xs text-[var(--color-bp-subtle)] sm:flex-row">
-          <p>Play with friends. No signup. Just fun.</p>
+        <section id="coming-soon" className="mt-2" aria-labelledby="coming-soon-games">
+          <div className="pd-section-head">
+            <h2 id="coming-soon-games" className="pd-section-title">Coming soon</h2>
+          </div>
+          {comingSoonGames.map((game) => (
+            <article key={game.id} className="pd-soon">
+              <div className="pd-soon-body">
+                <span className="pd-soon-tag">Coming soon</span>
+                <h3 className="mt-4">{game.title}</h3>
+                <p>{game.description}</p>
+                <div className="pd-soon-marquee mt-4" aria-hidden="true">
+                  <span>Quick draw · Sharp instincts · Quick draw · Sharp instincts</span>
+                </div>
+              </div>
+              <div className="pd-soon-art">
+                <img src={game.art} alt="" loading="lazy" decoding="async" width={900} height={491} />
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <footer className="pd-footer">
+          <p>Play with friends. <strong>No signup. Just fun.</strong></p>
           <p className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-[var(--color-bp-success)]"
-            />
+            <span aria-hidden="true" className="size-2 rounded-full bg-[#70d6b0]" />
             Online play ready
           </p>
         </footer>

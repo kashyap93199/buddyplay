@@ -14,16 +14,16 @@ const accentTextClass: Record<PlayerAccent, string> = {
 
 function markTextClass(mark: PlayerMark, accent?: PlayerAccent): string {
   if (mark === 'P1' && accent) return accentTextClass[accent];
-  if (mark === 'P2') return 'text-[#fbbf24] drop-shadow-[0_0_14px_rgb(251_191_36/0.3)]';
+  if (mark === 'P2') return 'text-[#d99a00]';
   switch (mark) {
     case 'X':
-      return 'text-[#a78bfa] drop-shadow-[0_0_14px_rgb(121_87_255/0.25)]';
+      return 'text-[#ff7848]';
     case 'R':
-      return 'text-[#ff5d6c] drop-shadow-[0_0_14px_rgb(255_61_90/0.3)]';
+      return 'text-[#e2481f]';
     case 'Y':
-      return 'text-[#ffd23f] drop-shadow-[0_0_14px_rgb(255_210_63/0.3)]';
+      return 'text-[#d99a00]';
     default:
-      return 'text-[var(--color-bp-cyan)] drop-shadow-[0_0_14px_rgb(54_200_255/0.2)]';
+      return 'text-[#2457e8]';
   }
 }
 

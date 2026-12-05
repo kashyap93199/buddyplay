@@ -50,10 +50,11 @@ function lineGeometry(): LineGeom[] {
 const GEOMETRY = lineGeometry();
 
 const OWNER_FILL: Record<Seat, string> = {
-  P1: 'rgb(45 212 191 / 0.55)',
-  P2: 'rgb(251 191 36 / 0.5)',
+  P1: 'rgb(45 91 232 / 0.2)',
+  P2: 'rgb(255 120 72 / 0.24)',
 };
 
+// The board renders its own play stage, shared by Solo and Multiplayer.
 export function DotsBoard({ lines, owners, lastLine = null, disabled, onLine }: DotsBoardProps) {
   function handleKey(event: KeyboardEvent<SVGGElement>, line: number) {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -69,22 +70,22 @@ export function DotsBoard({ lines, owners, lastLine = null, disabled, onLine }: 
   });
 
   return (
-    <div className="dots-board mx-auto w-full max-w-sm">
+    <div className="pd-stage pd-stage--dots">
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className="w-full"
+        className="pd-dots-svg"
         role="group"
         aria-label="Dots and boxes board"
       >
         {boxes.map(({ box, x, y, owner }) =>
           owner ? (
-            <g key={`box-${box}`}>
-              <rect x={x + 4} y={y + 4} width={DOT_GAP - 8} height={DOT_GAP - 8} rx={8} fill={OWNER_FILL[owner]} />
+            <g key={`box-${box}`} className="pd-box">
+              <rect x={x + 4} y={y + 4} width={DOT_GAP - 8} height={DOT_GAP - 8} rx={10} fill={OWNER_FILL[owner]} />
               <text
                 x={x + DOT_GAP / 2}
                 y={y + DOT_GAP / 2 + 7}
                 textAnchor="middle"
-                className="dots-owner"
+                className="pd-owner"
               >
                 {owner === 'P1' ? '1' : '2'}
               </text>
@@ -103,7 +104,7 @@ export function DotsBoard({ lines, owners, lastLine = null, disabled, onLine }: 
               tabIndex={canDraw ? 0 : -1}
               aria-label={drawn ? `Line ${line + 1}, drawn` : `Line ${line + 1}`}
               aria-disabled={!canDraw}
-              className={canDraw ? 'dots-hit' : ''}
+              className={canDraw ? 'pd-hit' : ''}
               onClick={() => {
                 if (canDraw) onLine(line);
               }}
@@ -119,9 +120,9 @@ export function DotsBoard({ lines, owners, lastLine = null, disabled, onLine }: 
                 className={
                   drawn
                     ? isLast
-                      ? 'dots-line dots-line-last'
-                      : 'dots-line dots-line-drawn'
-                    : 'dots-line dots-line-open'
+                      ? 'pd-line-last'
+                      : 'pd-line-drawn'
+                    : 'pd-line-open'
                 }
               />
             </g>
@@ -137,7 +138,7 @@ export function DotsBoard({ lines, owners, lastLine = null, disabled, onLine }: 
               cx={PAD + col * DOT_GAP}
               cy={PAD + row * DOT_GAP}
               r={6}
-              className="dots-dot"
+              className="pd-dot"
             />
           );
         })}

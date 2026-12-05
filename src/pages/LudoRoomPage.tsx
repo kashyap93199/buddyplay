@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { LoadingState } from '../components/LoadingState';
+import { GameLoading } from '../components/GameLoading';
 import { VictoryCelebration } from '../components/VictoryCelebration';
 import { Dice } from '../games/ludo/Dice';
 import { LUDO_COLOR_HEX, LudoBoard } from '../games/ludo/LudoBoard';
@@ -264,7 +264,7 @@ export function LudoRoomPage() {
   if (!loaded) {
     return (
       <main className="flex min-h-dvh items-center justify-center px-6">
-        <LoadingState label="Loading the Ludo room…" />
+        <GameLoading label="Loading the Ludo room…" />
       </main>
     );
   }
@@ -318,7 +318,7 @@ export function LudoRoomPage() {
   // Lobby: before the game starts. Shown as a normal card, above the table area.
   if (!match && room.status !== 'PLAYING' && room.status !== 'COMPLETED') {
     return (
-      <div className="ludo-screen">
+      <div className="ludo-screen pd-ludo pd-game pd-game--ludo">
         <div className="ludo-header">{header}</div>
         <main className="mx-auto flex w-full max-w-md flex-col gap-4">
           {error ? (
@@ -374,7 +374,7 @@ export function LudoRoomPage() {
 
   if (!match && (room.status === 'PLAYING' || room.status === 'COMPLETED')) {
     return (
-      <div className="ludo-screen">
+      <div className="ludo-screen pd-ludo pd-game pd-game--ludo">
         <div className="ludo-header">{header}</div>
         <section className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-2xl bg-white p-4 text-slate-900">
           <p className="text-sm">This game is in progress. You are not one of its players.</p>
