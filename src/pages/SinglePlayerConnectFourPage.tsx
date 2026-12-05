@@ -12,12 +12,17 @@ import {
   type GameState,
 } from '../games/connect-four/engine';
 import { ConnectFourBoard } from '../games/connect-four/ConnectFourBoard';
+import { singleSfx } from '../lib/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 
 const botDelayMs = 450;
 
 export function SinglePlayerConnectFourPage() {
   const { player } = usePlayer();
   const [game, setGame] = useState<GameState>(() => createInitialGame());
+  // Sounds for each board change (played after render, never inside a setter).
+  useSfxOnChange(game, '', (a, b) => singleSfx('connect-four', a, b, 'R'));
   const [resultDismissed, setResultDismissed] = useState(false);
   const playerName = player?.displayName ?? 'You';
   const isBotThinking = game.status === 'IN_PROGRESS' && game.currentTurn === 'Y';
@@ -96,6 +101,7 @@ export function SinglePlayerConnectFourPage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Connect Four
           </h1>
+        <div className="mt-3 flex justify-center"><SoundToggle /></div>
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">

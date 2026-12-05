@@ -12,12 +12,17 @@ import {
   type GameState,
 } from '../games/dots-and-boxes/engine';
 import { DotsBoard } from '../games/dots-and-boxes/DotsBoard';
+import { singleSfx } from '../lib/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 
 const botDelayMs = 650;
 
 export function SinglePlayerDotsPage() {
   const { player } = usePlayer();
   const [game, setGame] = useState<GameState>(() => createInitialGame());
+  // Sounds for each board change (played after render, never inside a setter).
+  useSfxOnChange(game, '', (a, b) => singleSfx('dots-and-boxes', a, b, 'P1'));
   const [lastLine, setLastLine] = useState<number | null>(null);
   const [resultDismissed, setResultDismissed] = useState(false);
   const playerName = player?.displayName ?? 'You';
@@ -78,6 +83,7 @@ export function SinglePlayerDotsPage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Dots &amp; Boxes
           </h1>
+        <div className="mt-3 flex justify-center"><SoundToggle /></div>
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">

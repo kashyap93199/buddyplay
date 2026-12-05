@@ -280,6 +280,11 @@
   100% { transform: translateY(0) scale(1); }
 }
 
+/* Tokens glide to each square. One step lasts 130 ms (STEP_MS in the pages), so the walk is continuous. */
+.ludo-token {
+  transition: transform 130ms linear;
+}
+
 /* Capture and home flashes on the board. */
 .ludo-burst {
   transform-box: fill-box;

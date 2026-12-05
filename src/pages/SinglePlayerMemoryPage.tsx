@@ -15,6 +15,9 @@ import {
   type GameState,
 } from '../games/memory-match/engine';
 import { MemoryBoard } from '../games/memory-match/MemoryBoard';
+import { singleSfx } from '../lib/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 
 const botDelayMs = 900;
 
@@ -25,6 +28,8 @@ function newSeed(): number {
 export function SinglePlayerMemoryPage() {
   const { player } = usePlayer();
   const [game, setGame] = useState<GameState>(() => createInitialGame(newSeed()));
+  // Sounds for each board change (played after render, never inside a setter).
+  useSfxOnChange(game, '', (a, b) => singleSfx('memory-match', a, b, 'P1'));
   // What Buddy has seen so far. A ref, so the bot's timer always reads the latest value.
   const memoryRef = useRef<BotMemory>(new Map());
   const [resultDismissed, setResultDismissed] = useState(false);
@@ -83,6 +88,7 @@ export function SinglePlayerMemoryPage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Memory Match
           </h1>
+        <div className="mt-3 flex justify-center"><SoundToggle /></div>
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">

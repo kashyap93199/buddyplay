@@ -194,10 +194,16 @@ export function LudoBoard({
       {/* Movable tokens are drawn last, so a stacked token cannot cover the one the player can move. */}
       {[...drawn]
         .sort((a, b) => Number(movableColor === a.color && movable.includes(a.token)) - Number(movableColor === b.color && movable.includes(b.token)))
-        .map(({ color, token, base, count, index }) => {
+        .map(({ color, token, progress, base, count, index }) => {
         const offset = stackOffset(index, count);
-        const cx = base.x + offset.x;
-        const cy = base.y + offset.y;
+        // The token group moves to its square with a CSS transition, so every step glides. Inside the
+        // group the token is drawn at the origin.
+        const ax = base.x + offset.x;
+        const ay = base.y + offset.y;
+        const cx = 0;
+        const cy = 0;
+        const badgeX = base.x - ax + 0.32;
+        const badgeY = base.y - ay - 0.32;
         const isMovable = movableColor === color && movable.includes(token);
         const isActive = activeColor === color;
         const dimmed = movableColor === color && !isMovable;
@@ -219,7 +225,13 @@ export function LudoBoard({
                   }
                 : undefined
             }
-            style={{ cursor: isMovable ? 'pointer' : 'default', opacity: dimmed ? 0.4 : 1 }}
+            style={{
+              cursor: isMovable ? 'pointer' : 'default',
+              opacity: dimmed ? 0.4 : 1,
+              transform: `translate(${ax}px, ${ay}px)`,
+              // Yard legs cover about five squares in one step, so they glide for longer.
+              transitionDuration: progress <= 0 ? '260ms' : '130ms',
+            }}
           >
             {isMovable ? (
               <circle cx={cx} cy={cy} r={TOKEN_RADIUS + 0.12} fill="none" stroke="#111827" strokeWidth="0.07" strokeDasharray="0.12 0.08">
@@ -238,8 +250,8 @@ export function LudoBoard({
             </text>
             {count > 1 && index === 0 ? (
               <g>
-                <circle cx={base.x + 0.32} cy={base.y - 0.32} r="0.19" fill="#0f172a" stroke="#ffffff" strokeWidth="0.03" />
-                <text x={base.x + 0.32} y={base.y - 0.24} fontSize="0.24" textAnchor="middle" fill="#ffffff" fontWeight="800">
+                <circle cx={badgeX} cy={badgeY} r="0.19" fill="#0f172a" stroke="#ffffff" strokeWidth="0.03" />
+                <text x={badgeX} y={badgeY + 0.08} fontSize="0.24" textAnchor="middle" fill="#ffffff" fontWeight="800">
                   {count}
                 </text>
               </g>

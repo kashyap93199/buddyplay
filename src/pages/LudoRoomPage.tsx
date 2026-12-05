@@ -4,6 +4,11 @@ import { Button } from '../components/Button';
 import { GameLoading } from '../components/GameLoading';
 import { VictoryCelebration } from '../components/VictoryCelebration';
 import { Dice } from '../games/ludo/Dice';
+import { ludoStateSfx } from '../games/ludo/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
+import { useSteppedTokens } from '../games/ludo/useSteppedTokens';
+import { keepIfSame } from '../lib/keepIfSame';
 import { LUDO_COLOR_HEX, LudoBoard } from '../games/ludo/LudoBoard';
 import { LudoTable } from '../games/ludo/LudoTable';
 import { PlayerPanel } from '../games/ludo/PlayerPanel';
@@ -24,6 +29,7 @@ import { heartbeatRoom, leaveRoom, loadRoom, loadRoomMembers } from '../features
 import type { Room, RoomMember } from '../features/rooms/types';
 
 const POLL_MS = 2000;
+const STEP_MS = 130; // one square per tick, same pace as solo
 const FORCED_MOVE_DELAY_MS = 600;
 const BOT_STEP_DELAY_MS = 900;
 const BOT_STEP_WATCHDOG_MS = 5000;
@@ -40,6 +46,55 @@ function errorCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+// Host-only: offers to take over a human seat after 45 seconds offline. Its own clock, so the page itself
+// does not re-render every second.
+function TakeoverPanel({
+  seats,
+  members,
+  busy,
+  onTakeover,
+}: {
+  seats: ReadonlyArray<{ color: Color; playerId: string | null }>;
+  members: RoomMember[];
+  busy: boolean;
+  onTakeover: (color: Color) => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const overdue = seats.filter((seat) => {
+    const member = members.find((m) => m.playerId === seat.playerId);
+    const lastSeen = member ? Date.parse(member.lastSeenAt) : 0;
+    return !member || now - lastSeen >= TAKEOVER_AFTER_MS;
+  });
+  if (overdue.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <p className="text-xs font-semibold text-amber-200">A player has been offline for 45 seconds.</p>
+      <div className="flex flex-wrap gap-2">
+        {overdue.map((seat) => (
+          <Button key={seat.color} variant="secondary" onClick={() => onTakeover(seat.color)} disabled={busy}>
+            Take over {SEAT_NAME[seat.color]}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Seconds left on the turn. Its own one-second tick, so the rest of the page does not re-render each second.
+function TurnCountdown({ deadline }: { deadline: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const secondsLeft = Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000));
+  return <>{` · ${secondsLeft}s`}</>;
+}
+
 export function LudoRoomPage() {
   const { roomId = '' } = useParams<{ roomId: string }>();
   const navigate = useNavigate();
@@ -53,7 +108,6 @@ export function LudoRoomPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
   const [rollId, setRollId] = useState(0);
   // Last roll seen, so the dice tumble once for each new roll (including other players' rolls).
   const seenRoll = useRef<{ match: string; roll: number | null; phase: string } | null>(null);
@@ -64,11 +118,13 @@ export function LudoRoomPage() {
     if (!roomId) return;
     try {
       const [nextRoom, nextMembers] = await Promise.all([loadRoom(roomId), loadRoomMembers(roomId)]);
-      setRoom(nextRoom);
-      setMembers(nextMembers);
+      // keepIfSame: a poll with nothing new keeps the old objects, so the screen does not re-render.
+      setRoom((prev) => keepIfSame(prev, nextRoom));
+      setMembers((prev) => keepIfSame(prev, nextMembers));
       if (nextRoom?.currentMatchId) {
         try {
-          setPayload(await loadLudoState(nextRoom.currentMatchId));
+          const nextPayload = await loadLudoState(nextRoom.currentMatchId);
+          setPayload((prev) => keepIfSame(prev, nextPayload));
         } catch (cause) {
           // Not a seated human (for example, a player whose seat was taken over). Not an error.
           if (errorCode(cause) !== 'NOT_A_PARTICIPANT') throw cause;
@@ -106,12 +162,6 @@ export function LudoRoomPage() {
     return () => window.clearInterval(timer);
   }, [roomId]);
 
-  // Clock for the turn timer and takeover checks.
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   const names = useMemo(() => {
     const map = new Map<string, string>();
     for (const member of members) map.set(member.playerId, member.displayName);
@@ -125,13 +175,24 @@ export function LudoRoomPage() {
   const board = match?.board ?? null;
   const isLive = !!match && match.status === 'ACTIVE' && !!board && board.status !== 'FINISHED';
   const myTurn = isLive && !!myColor && board?.turn === myColor;
-  const movable = myTurn && board?.phase === 'MOVE' && board ? legalTokens(board) : [];
+  // Sounds for every server update (own move, other players, bots). A new match is silent.
+  useSfxOnChange(board, match?.matchId ?? '', (a, b) => (a && b ? ludoStateSfx(a, b, myColor) : []));
+  // Stepped token positions: what is drawn now, one square per tick. Targets are memoised so the
+  // stepper does not restart its timer on every render.
+  const boardPlayers = useMemo(
+    () => (board ? board.players.map((p) => ({ color: p.color, tokens: p.tokens })) : []),
+    [board],
+  );
+  const { rows: drawnRows, settled: tokensSettled } = useSteppedTokens(boardPlayers, match?.matchId ?? '', STEP_MS);
+  const drawnPlayers = useMemo(
+    () => boardPlayers.map((p) => ({ color: p.color, tokens: drawnRows[p.color] ?? p.tokens })),
+    [boardPlayers, drawnRows],
+  );
+  // Nothing can be moved or rolled until every token has finished its walk, so no move is skipped.
+  const movable = myTurn && board?.phase === 'MOVE' && board && tokensSettled ? legalTokens(board) : [];
   // A bot seat is up. Bot turns are played one action at a time by a seated human who is watching.
   const botTurn =
     isLive && !!board?.turn && !!payload?.seats.some((seat) => seat.color === board.turn && seat.kind === 'BOT');
-  const secondsLeft = match?.turnDeadline
-    ? Math.max(0, Math.ceil((Date.parse(match.turnDeadline) - now) / 1000))
-    : null;
 
   // Tumble the dice when a new roll arrives: a roll moves the phase to MOVE, or a roll with no legal move passes the turn.
   useEffect(() => {
@@ -151,10 +212,10 @@ export function LudoRoomPage() {
   // request hangs, so one stuck call cannot stop the bots.
   useEffect(() => {
     latestBotState.current =
-      match && board && mySeat && botTurn && !busy
+      match && board && mySeat && botTurn && !busy && tokensSettled
         ? { matchId: match.matchId, stateVersion: match.stateVersion }
         : null;
-  }, [match, board, mySeat, botTurn, busy]);
+  }, [match, board, mySeat, botTurn, busy, tokensSettled]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -193,16 +254,11 @@ export function LudoRoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, match, board, myTurn, movable.length]);
 
-  // Seats held by humans who have been offline for 45 seconds. Only the host can take them.
-  const takeoverSeats = useMemo(() => {
+  // Human seats the host could take over. Only the host sees them. TakeoverPanel checks the 45-second rule itself.
+  const takeoverCandidates = useMemo(() => {
     if (!payload || !isHost || !isLive) return [];
-    return payload.seats.filter((seat) => {
-      if (seat.kind !== 'HUMAN' || !seat.playerId || seat.playerId === me) return false;
-      const member = members.find((m) => m.playerId === seat.playerId);
-      const lastSeen = member ? Date.parse(member.lastSeenAt) : 0;
-      return !member || now - lastSeen >= TAKEOVER_AFTER_MS;
-    });
-  }, [payload, isHost, isLive, members, me, now]);
+    return payload.seats.filter((seat) => seat.kind === 'HUMAN' && !!seat.playerId && seat.playerId !== me);
+  }, [payload, isHost, isLive, me]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -309,6 +365,7 @@ export function LudoRoomPage() {
           Room code <span className="font-mono font-bold tracking-widest">{room.code}</span>
         </p>
       </div>
+      <SoundToggle />
       <Button variant="secondary" onClick={handleLeave} isLoading={busy} loadingLabel="Leaving…">
         Leave
       </Button>
@@ -420,11 +477,16 @@ export function LudoRoomPage() {
 
   const controls = (
     <>
-      <Dice value={board?.lastRoll ?? null} rollId={rollId} disabled={!myTurn || board?.phase !== 'ROLL' || busy} onRoll={handleRoll} />
+      <Dice
+        value={board?.lastRoll ?? null}
+        rollId={rollId}
+        disabled={!myTurn || board?.phase !== 'ROLL' || busy || !tokensSettled}
+        onRoll={handleRoll}
+      />
       <div className="ludo-turn">
         <p className="ludo-turn-title" aria-live="polite">
           {turnText}
-          {secondsLeft !== null && !finished && !botTurn ? ` · ${secondsLeft}s` : ''}
+          {match?.turnDeadline && !finished && !botTurn ? <TurnCountdown deadline={match.turnDeadline} /> : null}
         </p>
         <p className="ludo-turn-sub">
           Last roll: {board?.lastRoll ?? '–'}
@@ -432,17 +494,8 @@ export function LudoRoomPage() {
         </p>
         {!mySeat && !finished ? <p className="text-xs text-white/85">You are not playing in this game.</p> : null}
         {error ? <p role="alert" className="text-xs font-semibold text-rose-200">{error}</p> : null}
-        {takeoverSeats.length > 0 ? (
-          <div className="mt-1 flex flex-col gap-1">
-            <p className="text-xs font-semibold text-amber-200">A player has been offline for 45 seconds.</p>
-            <div className="flex flex-wrap gap-2">
-              {takeoverSeats.map((seat) => (
-                <Button key={seat.color} variant="secondary" onClick={() => handleTakeover(seat.color)} disabled={busy}>
-                  Take over {SEAT_NAME[seat.color]}
-                </Button>
-              ))}
-            </div>
-          </div>
+        {takeoverCandidates.length > 0 ? (
+          <TakeoverPanel seats={takeoverCandidates} members={members} busy={busy} onTakeover={handleTakeover} />
         ) : null}
       </div>
     </>
@@ -484,7 +537,7 @@ export function LudoRoomPage() {
       board={
         board ? (
           <LudoBoard
-            players={board.players.map((p) => ({ color: p.color, tokens: p.tokens }))}
+            players={drawnPlayers}
             movable={movable}
             movableColor={movable.length ? myColor : null}
             onPickToken={busy ? undefined : handleMove}

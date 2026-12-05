@@ -12,6 +12,9 @@ import {
   type GameState,
 } from '../games/tic-tac-toe/engine';
 import { TicTacToeBoard } from '../games/tic-tac-toe/TicTacToeBoard';
+import { singleSfx } from '../lib/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 
 const botDelayMs = 450;
 
@@ -26,6 +29,8 @@ function statusMessage(state: GameState, playerName: string): string {
 export function SinglePlayerTicTacToePage() {
   const { player } = usePlayer();
   const [game, setGame] = useState<GameState>(() => createInitialGame());
+  // Sounds for each board change (played after render, never inside a setter).
+  useSfxOnChange(game, '', (a, b) => singleSfx('tic-tac-toe', a, b, 'X'));
   const [resultDismissed, setResultDismissed] = useState(false);
   const playerName = player?.displayName ?? 'You';
   const isBotThinking = game.status === 'IN_PROGRESS' && game.currentTurn === 'O';
@@ -115,6 +120,7 @@ export function SinglePlayerTicTacToePage() {
           <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-[var(--color-bp-text)] sm:text-4xl">
             Tic-Tac-Toe
           </h1>
+        <div className="mt-3 flex justify-center"><SoundToggle /></div>
         </header>
 
         <section className="mt-6 grid grid-cols-2 gap-3" aria-label="Players">

@@ -52,6 +52,10 @@ import { ConnectFourBoard } from '../games/connect-four/ConnectFourBoard';
 import { VictoryCelebration } from '../components/VictoryCelebration';
 import { MatchResultDialog } from '../components/MatchResultDialog';
 import { getSupabaseClient } from '../services/supabase/client';
+import { keepIfSame } from '../lib/keepIfSame';
+import { matchSfx } from '../lib/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 
 type RealtimeMatchEvent = {
   type?: string;
@@ -133,7 +137,8 @@ export function MultiplayerMatchPage() {
       setLoadState('missing');
       return;
     }
-    setMatch((current) => mergeLoadedMatch(current, nextMatch));
+    // keepIfSame: a poll that finds the same match keeps the old object, so the board does not re-render.
+    setMatch((current) => keepIfSame(current, mergeLoadedMatch(current, nextMatch)));
     setLoadState('ready');
     setError(null);
   }, []);
@@ -165,8 +170,8 @@ export function MultiplayerMatchPage() {
         loadRoom(roomId),
         loadRoomMembers(roomId),
       ]);
-      setRoom((current) => mergeLoadedRoom(current, loadedRoom));
-      setMembers(loadedMembers);
+      setRoom((current) => keepIfSame(current, mergeLoadedRoom(current, loadedRoom)));
+      setMembers((current) => keepIfSame(current, loadedMembers));
       if (!loadedRoom?.currentMatchId) {
         setLoadState('missing');
         return null;
@@ -442,6 +447,9 @@ export function MultiplayerMatchPage() {
     setIsLeaving(false);
   }
 
+  // Sounds for each server update (own move, opponent, end of match). Runs for every multiplayer game.
+  useSfxOnChange(match, match?.id ?? '', (a, b) => (a && b ? matchSfx(b.gameId, a, b, player?.id ?? '') : []));
+
   if (isPlayerLoading) {
     return (
       <main className="bp-page flex min-h-dvh items-center justify-center px-6">
@@ -653,6 +661,7 @@ export function MultiplayerMatchPage() {
             {room?.code ? (
               <span className="bp-badge">Room {room.code}</span>
             ) : null}
+            <SoundToggle />
             <ConnectionPill
               state={connectionState}
               label={connectionLabel(connectionState)}

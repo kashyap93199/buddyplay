@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { VictoryCelebration } from '../components/VictoryCelebration';
-import { nextShownProgress } from '../games/ludo/animation';
+import { useSteppedTokens } from '../games/ludo/useSteppedTokens';
 import { tokenPoint } from '../games/ludo/board';
 import { Dice } from '../games/ludo/Dice';
+import { ludoStateSfx } from '../games/ludo/sfxRules';
+import { SoundToggle } from '../components/SoundToggle';
+import { useSfxOnChange } from '../lib/useSfxOnChange';
 import { LUDO_COLOR_HEX, LudoBoard } from '../games/ludo/LudoBoard';
 import { LudoTable } from '../games/ludo/LudoTable';
 import { PlayerPanel } from '../games/ludo/PlayerPanel';
@@ -38,31 +41,6 @@ const FORCED_DELAY_MS = 600;
 const TOAST_MS = 1800;
 const BURST_MS = 760;
 
-// Tokens as drawn: one list of progress values per colour.
-type Shown = Partial<Record<Color, number[]>>;
-
-function targetsOf(game: LudoState): Shown {
-  const out: Shown = {};
-  for (const player of game.players) out[player.color] = [...player.tokens];
-  return out;
-}
-
-function isSettled(shown: Shown, game: LudoState): boolean {
-  return game.players.every((player) => player.tokens.every((target, i) => shown[player.color]?.[i] === target));
-}
-
-function stepShown(shown: Shown, game: LudoState): Shown {
-  const out: Shown = {};
-  for (const player of game.players) {
-    out[player.color] = player.tokens.map((target, i) => nextShownProgress(shown[player.color]?.[i] ?? target, target));
-  }
-  return out;
-}
-
-function reducedMotion(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-}
-
 function tokensOf(game: LudoState, color: Color): number[] {
   return game.players.find((player) => player.color === color)?.tokens ?? [];
 }
@@ -81,8 +59,8 @@ function messagesFor(events: LudoEvents, mover: Color): string[] {
 export function LudoSoloPage() {
   const [bots, setBots] = useState<number | null>(null);
   const [game, setGame] = useState<LudoState | null>(null);
-  // What is drawn now. It catches up with the engine one square at a time.
-  const [shown, setShown] = useState<Shown>({});
+  // Bumped on every new game, so the stepper snaps to the start instead of walking from the last game.
+  const [gameKey, setGameKey] = useState(0);
   const [rollId, setRollId] = useState(0);
   const [notice, setNotice] = useState('');
   const [toasts, setToasts] = useState<string[]>([]);
@@ -92,21 +70,17 @@ export function LudoSoloPage() {
   const [confirmLeave, setConfirmLeave] = useState(false);
 
   const isOver = game?.status === 'FINISHED';
-  const settled = !game || isSettled(shown, game);
+  // Sounds: play the changes after each render. A new game (new key) is silent.
+  useSfxOnChange(game, String(gameKey), (a, b) => (a && b ? ludoStateSfx(a, b, HUMAN) : []));
+  // Tokens glide one square at a time toward the engine's positions (shared with the room page).
+  const targets = useMemo(
+    () => (game ? game.players.map((p) => ({ color: p.color, tokens: p.tokens })) : []),
+    [game],
+  );
+  const { rows: shown, settled } = useSteppedTokens(targets, String(gameKey), STEP_MS);
   const isHumanTurn = !!game && !isOver && game.turn === HUMAN;
   const canRoll = isHumanTurn && game?.phase === 'ROLL' && settled;
   const legal = isHumanTurn && game?.phase === 'MOVE' && settled ? legalTokens(game) : [];
-
-  // Tokens glide one square at a time toward the engine's positions.
-  useEffect(() => {
-    if (!game || settled) return;
-    if (reducedMotion()) {
-      setShown(targetsOf(game));
-      return;
-    }
-    const timer = window.setTimeout(() => setShown((current) => stepShown(current, game)), STEP_MS);
-    return () => window.clearTimeout(timer);
-  }, [game, shown, settled]);
 
   // Bot turns play themselves after a short pause, once the previous move is drawn.
   useEffect(() => {
@@ -170,7 +144,7 @@ export function LudoSoloPage() {
     const next = createLudoGame(seatColorsFor(botCount + 1));
     setBots(botCount);
     setGame(next);
-    setShown(targetsOf(next));
+    setGameKey((key) => key + 1);
     setNotice('');
     setToasts([]);
     setBursts([]);
@@ -267,6 +241,7 @@ export function LudoSoloPage() {
   const header = (
     <>
       <h1>Ludo · Solo</h1>
+      <SoundToggle />
       <button type="button" onClick={() => setConfirmLeave(true)} className="text-sm font-semibold text-white/80 underline">
         Leave
       </button>
