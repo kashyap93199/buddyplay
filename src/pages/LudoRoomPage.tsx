@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { LoadingState } from '../components/LoadingState';
-import { LudoBoard } from '../games/ludo/LudoBoard';
-import { legalTokens, type Color } from '../games/ludo/engine';
+import { VictoryCelebration } from '../components/VictoryCelebration';
+import { Dice } from '../games/ludo/Dice';
+import { LUDO_COLOR_HEX, LudoBoard } from '../games/ludo/LudoBoard';
+import { LudoTable } from '../games/ludo/LudoTable';
+import { PlayerPanel } from '../games/ludo/PlayerPanel';
+import { legalTokens, COLORS, type Color } from '../games/ludo/engine';
+import { homeCount, seatTitle, SEAT_NAME } from '../games/ludo/presentation';
 import {
   loadLudoState,
   moveLudo,
@@ -20,13 +25,6 @@ import type { Room, RoomMember } from '../features/rooms/types';
 const POLL_MS = 2000;
 const HEARTBEAT_MS = 15000;
 const TAKEOVER_AFTER_MS = 45000;
-
-const COLOR_NAME: Record<Color, string> = {
-  red: 'Red',
-  green: 'Green',
-  yellow: 'Yellow',
-  blue: 'Blue',
-};
 
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
@@ -52,6 +50,9 @@ export function LudoRoomPage() {
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [rollId, setRollId] = useState(0);
+  // Last roll seen, so the dice tumble once for each new roll (including other players' rolls).
+  const seenRoll = useRef<{ match: string; roll: number | null; phase: string } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!roomId) return;
@@ -122,6 +123,18 @@ export function LudoRoomPage() {
   const secondsLeft = match?.turnDeadline
     ? Math.max(0, Math.ceil((Date.parse(match.turnDeadline) - now) / 1000))
     : null;
+
+  // Tumble the dice when a new roll arrives: a roll moves the phase to MOVE, or a roll with no legal move passes the turn.
+  useEffect(() => {
+    if (!match || !board) return;
+    const prev = seenRoll.current;
+    const now2 = { match: match.matchId, roll: board.lastRoll, phase: board.phase };
+    seenRoll.current = now2;
+    if (!prev || prev.match !== now2.match) return; // first load of this match: no tumble
+    if (board.lastRoll !== null && (board.lastRoll !== prev.roll || (board.phase === 'MOVE' && prev.phase !== 'MOVE'))) {
+      setRollId((n) => n + 1);
+    }
+  }, [match, board]);
 
   // Seats held by humans who have been offline for 45 seconds. Only the host can take them.
   const takeoverSeats = useMemo(() => {
@@ -225,83 +238,194 @@ export function LudoRoomPage() {
 
   function seatLabel(color: Color): string {
     const seat = seatRows.find((s) => s.color === color);
-    if (!seat) return COLOR_NAME[color];
-    if (seat.kind === 'BOT') return `${COLOR_NAME[color]} (bot)`;
-    const name = seat.playerId ? names.get(seat.playerId) ?? 'Buddy' : 'Buddy';
+    if (!seat) return SEAT_NAME[color];
+    if (seat.kind === 'BOT') return `${SEAT_NAME[color]} bot`;
+    const name = seat.playerId ? names.get(seat.playerId) ?? 'Player' : 'Player';
     return seat.playerId === me ? `${name} (you)` : name;
   }
 
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-4 px-4 py-5">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Ludo</h1>
-          <p className="text-sm text-slate-600">
-            Room code <span className="font-mono font-bold tracking-widest">{room.code}</span>
-          </p>
-        </div>
-        <Button variant="secondary" onClick={handleLeave} isLoading={busy} loadingLabel="Leaving…">
-          Leave
-        </Button>
-      </header>
-
-      {error ? (
-        <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200">
-          {error}
+  const header = (
+    <>
+      <div>
+        <h1>Ludo</h1>
+        <p className="text-xs text-white/80">
+          Room code <span className="font-mono font-bold tracking-widest">{room.code}</span>
         </p>
-      ) : null}
+      </div>
+      <Button variant="secondary" onClick={handleLeave} isLoading={busy} loadingLabel="Leaving…">
+        Leave
+      </Button>
+    </>
+  );
 
-      {!match && room.status !== 'PLAYING' && room.status !== 'COMPLETED' ? (
-        <section className="flex flex-col gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <h2 className="text-lg font-bold text-slate-900">Lobby</h2>
-          <p className="text-sm text-slate-700">
-            Share the code. 2 to 4 players. The game starts with at least 2 humans.
-          </p>
-          <ul className="flex flex-col gap-2">
-            {members.map((member) => (
-              <li key={member.playerId} className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-slate-900">
-                  {member.displayName}
-                  {member.playerId === me ? ' (you)' : ''}
-                </span>
-                <span className="text-slate-600">
-                  {member.role === 'host' ? 'Host' : 'Player'}
-                  {member.connectionStatus === 'offline' ? ' · offline' : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
+  // Lobby: before the game starts. Shown as a normal card, above the table area.
+  if (!match && room.status !== 'PLAYING' && room.status !== 'COMPLETED') {
+    return (
+      <div className="ludo-screen">
+        <div className="ludo-header">{header}</div>
+        <main className="mx-auto flex w-full max-w-md flex-col gap-4">
+          {error ? (
+            <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200">
+              {error}
+            </p>
+          ) : null}
+          <section className="flex flex-col gap-4 rounded-2xl bg-white p-4 text-slate-900 shadow-sm">
+            <h2 className="text-lg font-bold">Lobby</h2>
+            <p className="text-sm text-slate-700">Share the code. 2 to 4 players. The game starts with at least 2 humans.</p>
+            <p className="text-sm font-semibold text-slate-800">
+              {members.length} of {room.capacity} joined
+            </p>
+            <ul className="flex flex-col gap-2">
+              {members.map((member) => (
+                <li key={member.playerId} className="flex items-center justify-between text-sm">
+                  <span className="font-semibold">
+                    {member.displayName}
+                    {member.playerId === me ? ' (you)' : ''}
+                  </span>
+                  <span className="text-slate-600">
+                    {member.role === 'host' ? 'Host' : 'Player'}
+                    {member.connectionStatus === 'offline' ? ' · offline' : ''}
+                  </span>
+                </li>
+              ))}
+              {Array.from({ length: Math.max(0, room.capacity - members.length) }, (_, index) => (
+                <li key={`open-seat-${index}`} className="flex items-center justify-between text-sm text-slate-500">
+                  <span>Open seat</span>
+                  <span>Waiting for a player</span>
+                </li>
+              ))}
+            </ul>
+            {isHost ? (
+              <div className="flex flex-col gap-3">
+                <label className="flex items-center gap-2 text-sm text-slate-800">
+                  <input type="checkbox" checked={fillBots} onChange={(event) => setFillBots(event.target.checked)} />
+                  Fill empty seats with bots
+                </label>
+                <Button onClick={handleStart} disabled={members.length < 2} isLoading={busy} loadingLabel="Starting…">
+                  Start game
+                </Button>
+                {members.length < 2 ? <p className="text-sm text-slate-600">Wait for at least one more player to join.</p> : null}
+              </div>
+            ) : (
+              <p className="text-sm text-slate-700">Waiting for the host to start the game.</p>
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
 
-          {isHost ? (
-            <div className="flex flex-col gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={fillBots}
-                  onChange={(event) => setFillBots(event.target.checked)}
-                />
-                Fill empty seats with bots
-              </label>
-              <Button
-                onClick={handleStart}
-                disabled={members.length < 2}
-                isLoading={busy}
-                loadingLabel="Starting…"
-              >
-                Start game
-              </Button>
-              {members.length < 2 ? (
-                <p className="text-sm text-slate-600">Wait for at least one more player to join.</p>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-700">Waiting for the host to start the game.</p>
-          )}
+  if (!match && (room.status === 'PLAYING' || room.status === 'COMPLETED')) {
+    return (
+      <div className="ludo-screen">
+        <div className="ludo-header">{header}</div>
+        <section className="mx-auto flex w-full max-w-md flex-col gap-3 rounded-2xl bg-white p-4 text-slate-900">
+          <p className="text-sm">This game is in progress. You are not one of its players.</p>
+          <Link to="/play" className="font-semibold underline">Back to games</Link>
         </section>
-      ) : null}
+      </div>
+    );
+  }
 
-      {match && board ? (
-        <>
+  // The table: this is the same layout as solo.
+  const seatCards: Partial<Record<Color, ReactElement>> = {};
+  for (const color of COLORS) {
+    const seat = seatRows.find((s) => s.color === color);
+    const tokens = board?.players.find((p) => p.color === color)?.tokens ?? [];
+    if (!seat) {
+      seatCards[color] = <PlayerPanel key={color} color={color} title={null} isBot={false} home={0} active={false} online={null} area={color} />;
+      continue;
+    }
+    const isBot = seat.kind === 'BOT';
+    const displayName = seat.playerId ? names.get(seat.playerId) ?? null : null;
+    const member = seat.playerId ? members.find((m) => m.playerId === seat.playerId) : undefined;
+    seatCards[color] = (
+      <PlayerPanel
+        key={color}
+        color={color}
+        title={seatTitle({ kind: seat.kind, isViewer: seat.playerId === me, displayName, color })}
+        isBot={isBot}
+        home={homeCount(tokens)}
+        active={isLive && board?.turn === color}
+        online={isBot ? null : member ? member.connectionStatus !== 'offline' : false}
+        area={color}
+      />
+    );
+  }
+
+  const turnText = finished
+    ? 'Game over'
+    : myTurn
+      ? `Your turn: ${board?.phase === 'ROLL' ? 'roll the dice' : 'pick a token'}`
+      : board?.turn
+        ? `${seatLabel(board.turn)} is playing`
+        : 'Waiting';
+
+  const controls = (
+    <>
+      <Dice value={board?.lastRoll ?? null} rollId={rollId} disabled={!myTurn || board?.phase !== 'ROLL' || busy} onRoll={handleRoll} />
+      <div className="ludo-turn">
+        <p className="ludo-turn-title" aria-live="polite">
+          {turnText}
+          {secondsLeft !== null && !finished ? ` · ${secondsLeft}s` : ''}
+        </p>
+        <p className="ludo-turn-sub">
+          Last roll: {board?.lastRoll ?? '–'}
+          {board && board.sixStreak > 0 ? ` · six streak ${board.sixStreak}` : ''}
+        </p>
+        {!mySeat && !finished ? <p className="text-xs text-white/85">You are not playing in this game.</p> : null}
+        {error ? <p role="alert" className="text-xs font-semibold text-rose-200">{error}</p> : null}
+        {takeoverSeats.length > 0 ? (
+          <div className="mt-1 flex flex-col gap-1">
+            <p className="text-xs font-semibold text-amber-200">A player has been offline for 45 seconds.</p>
+            <div className="flex flex-wrap gap-2">
+              {takeoverSeats.map((seat) => (
+                <Button key={seat.color} variant="secondary" onClick={() => handleTakeover(seat.color)} disabled={busy}>
+                  Take over {SEAT_NAME[seat.color]}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </>
+  );
+
+  const overlay = finished ? (
+    <div className="ludo-overlay" role="presentation">
+      <section aria-label="Final result" className="ludo-result-card">
+        <VictoryCelebration
+          winnerName={ranking[0] ? SEAT_NAME[ranking[0].color] : null}
+          isViewerWinner={ranking[0]?.playerId === me}
+          accent="violet"
+        />
+        <ol className="ludo-ranking" aria-label="Final ranking">
+          {ranking.map((seat) => (
+            <li key={seat.color}>
+              <span>
+                {seat.rank}.{' '}
+                <span className="ludo-ranking-swatch" style={{ background: LUDO_COLOR_HEX[seat.color] }} />
+                {seatLabel(seat.color)}
+              </span>
+              <span>{homeCount(board?.players.find((p) => p.color === seat.color)?.tokens ?? [])}/4 home</span>
+            </li>
+          ))}
+        </ol>
+        <div className="ludo-result-actions">
+          <Link to="/play" className="bp-button-primary flex items-center justify-center rounded-xl px-4 py-3 text-center font-semibold">
+            Back to games
+          </Link>
+        </div>
+      </section>
+    </div>
+  ) : null;
+
+  return (
+    <LudoTable
+      header={header}
+      seats={seatCards}
+      board={
+        board ? (
           <LudoBoard
             players={board.players.map((p) => ({ color: p.color, tokens: p.tokens }))}
             movable={movable}
@@ -309,76 +433,10 @@ export function LudoRoomPage() {
             onPickToken={busy ? undefined : handleMove}
             activeColor={isLive ? board.turn : null}
           />
-
-          <section aria-live="polite" className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-            {finished ? (
-              <p className="text-base font-bold text-slate-900">Game over</p>
-            ) : myTurn ? (
-              <p className="text-base font-bold text-slate-900">
-                Your turn: {board.phase === 'ROLL' ? 'roll the dice' : 'pick a token'}
-                {secondsLeft !== null ? ` · ${secondsLeft}s` : ''}
-              </p>
-            ) : (
-              <p className="text-base font-semibold text-slate-800">
-                {board.turn ? `${seatLabel(board.turn)} is playing` : 'Waiting'}
-                {secondsLeft !== null ? ` · ${secondsLeft}s` : ''}
-              </p>
-            )}
-            <p className="text-sm text-slate-600">
-              Dice: {board.lastRoll ?? '–'}
-              {board.sixStreak > 0 ? ` · six streak ${board.sixStreak}` : ''}
-            </p>
-            {!mySeat && !finished ? (
-              <p className="text-sm text-slate-600">You are not playing in this game.</p>
-            ) : null}
-            {myTurn && board.phase === 'ROLL' ? (
-              <Button onClick={handleRoll} isLoading={busy} loadingLabel="Rolling…">
-                Roll the dice
-              </Button>
-            ) : null}
-            {takeoverSeats.length > 0 ? (
-              <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-                <p className="text-sm font-semibold text-slate-900">A player has been offline for 45 seconds.</p>
-                {takeoverSeats.map((seat) => (
-                  <Button
-                    key={seat.color}
-                    variant="secondary"
-                    onClick={() => handleTakeover(seat.color)}
-                    disabled={busy}
-                  >
-                    Take over the {COLOR_NAME[seat.color]} seat
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-          </section>
-
-          {finished ? (
-            <section className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-              <h2 className="text-lg font-extrabold text-slate-900">Final ranking</h2>
-              <ol className="flex flex-col gap-1 text-sm text-slate-800">
-                {ranking.map((seat) => (
-                  <li key={seat.color}>
-                    {seat.rank}. {seatLabel(seat.color)}
-                  </li>
-                ))}
-              </ol>
-              <Link to="/play" className="bp-button-secondary flex items-center justify-center rounded-xl px-4 py-3 text-center font-semibold">
-                Back to games
-              </Link>
-            </section>
-          ) : null}
-        </>
-      ) : null}
-
-      {!match && (room.status === 'PLAYING' || room.status === 'COMPLETED') ? (
-        <section className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
-          <p className="text-sm text-slate-800">
-            This game is in progress. You are not one of its players.
-          </p>
-          <Link to="/play" className="font-semibold underline">Back to games</Link>
-        </section>
-      ) : null}
-    </main>
+        ) : null
+      }
+      controls={controls}
+      overlay={overlay}
+    />
   );
 }
