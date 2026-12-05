@@ -184,6 +184,22 @@ export async function rollLudo(matchId: string, expectedVersion: number): Promis
   };
 }
 
+// One bot action (a roll or a move) for the seat that is up. Sent by a seated human who is watching.
+export async function botStepLudo(matchId: string, expectedVersion: number): Promise<LudoActionResult> {
+  const raw = await invokeRoom<Record<string, unknown>>({
+    action: 'ludo-bot-step',
+    matchId,
+    expectedVersion,
+  });
+  const row = toMatchRow({ matchId, roomId: '', ...raw });
+  return {
+    stateVersion: row.stateVersion,
+    status: row.status,
+    turnDeadline: row.turnDeadline,
+    board: row.board,
+  };
+}
+
 export async function moveLudo(
   matchId: string,
   expectedVersion: number,

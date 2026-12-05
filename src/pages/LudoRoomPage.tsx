@@ -10,6 +10,7 @@ import { PlayerPanel } from '../games/ludo/PlayerPanel';
 import { legalTokens, COLORS, type Color } from '../games/ludo/engine';
 import { homeCount, seatTitle, SEAT_NAME } from '../games/ludo/presentation';
 import {
+  botStepLudo,
   loadLudoState,
   moveLudo,
   rollLudo,
@@ -23,6 +24,9 @@ import { heartbeatRoom, leaveRoom, loadRoom, loadRoomMembers } from '../features
 import type { Room, RoomMember } from '../features/rooms/types';
 
 const POLL_MS = 2000;
+const FORCED_MOVE_DELAY_MS = 600;
+const BOT_STEP_DELAY_MS = 900;
+const BOT_STEP_WATCHDOG_MS = 5000;
 const HEARTBEAT_MS = 15000;
 const TAKEOVER_AFTER_MS = 45000;
 
@@ -53,6 +57,8 @@ export function LudoRoomPage() {
   const [rollId, setRollId] = useState(0);
   // Last roll seen, so the dice tumble once for each new roll (including other players' rolls).
   const seenRoll = useRef<{ match: string; roll: number | null; phase: string } | null>(null);
+  const botInFlight = useRef(false);
+  const latestBotState = useRef<{ matchId: string; stateVersion: number } | null>(null);
 
   const refresh = useCallback(async () => {
     if (!roomId) return;
@@ -120,6 +126,9 @@ export function LudoRoomPage() {
   const isLive = !!match && match.status === 'ACTIVE' && !!board && board.status !== 'FINISHED';
   const myTurn = isLive && !!myColor && board?.turn === myColor;
   const movable = myTurn && board?.phase === 'MOVE' && board ? legalTokens(board) : [];
+  // A bot seat is up. Bot turns are played one action at a time by a seated human who is watching.
+  const botTurn =
+    isLive && !!board?.turn && !!payload?.seats.some((seat) => seat.color === board.turn && seat.kind === 'BOT');
   const secondsLeft = match?.turnDeadline
     ? Math.max(0, Math.ceil((Date.parse(match.turnDeadline) - now) / 1000))
     : null;
@@ -135,6 +144,54 @@ export function LudoRoomPage() {
       setRollId((n) => n + 1);
     }
   }, [match, board]);
+
+  // Bot turns: one bot roll or move per call, so every bot action shows on the board. Any seated
+  // human may send it. A stale version means someone else already played this step: just refresh.
+  // The driver reads the latest state from a ref on a fixed tick. A watchdog frees the slot if a
+  // request hangs, so one stuck call cannot stop the bots.
+  useEffect(() => {
+    latestBotState.current =
+      match && board && mySeat && botTurn && !busy
+        ? { matchId: match.matchId, stateVersion: match.stateVersion }
+        : null;
+  }, [match, board, mySeat, botTurn, busy]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const next = latestBotState.current;
+      if (!next || botInFlight.current) return;
+      botInFlight.current = true;
+      const watchdog = new Promise<never>((_, reject) => {
+        window.setTimeout(() => reject(new Error('BOT_STEP_TIMEOUT')), BOT_STEP_WATCHDOG_MS);
+      });
+      Promise.race([botStepLudo(next.matchId, next.stateVersion), watchdog])
+        .then((result) =>
+          setPayload((prev) =>
+            prev && prev.matchId === next.matchId && result.stateVersion > prev.stateVersion
+              ? { ...prev, ...result }
+              : prev,
+          ),
+        )
+        .catch((cause: unknown) => {
+          if (errorCode(cause) === 'STALE_STATE') void refresh();
+          else if (!(cause instanceof Error && cause.message === 'BOT_STEP_TIMEOUT')) setError(errorText(cause));
+        })
+        .finally(() => {
+          botInFlight.current = false;
+        });
+    }, BOT_STEP_DELAY_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  // Single legal move: play it after a short delay, as the solo table does (forced move auto-play).
+  // Only the seated player whose turn it is sends it. busy stops a second send while one is in flight.
+  useEffect(() => {
+    if (busy || !match || !board || !myTurn || board.phase !== 'MOVE' || movable.length !== 1) return;
+    const token = movable[0];
+    const timer = window.setTimeout(() => handleMove(token), FORCED_MOVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy, match, board, myTurn, movable.length]);
 
   // Seats held by humans who have been offline for 45 seconds. Only the host can take them.
   const takeoverSeats = useMemo(() => {
@@ -367,7 +424,7 @@ export function LudoRoomPage() {
       <div className="ludo-turn">
         <p className="ludo-turn-title" aria-live="polite">
           {turnText}
-          {secondsLeft !== null && !finished ? ` · ${secondsLeft}s` : ''}
+          {secondsLeft !== null && !finished && !botTurn ? ` · ${secondsLeft}s` : ''}
         </p>
         <p className="ludo-turn-sub">
           Last roll: {board?.lastRoll ?? '–'}

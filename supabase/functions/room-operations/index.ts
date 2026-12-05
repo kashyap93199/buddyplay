@@ -32,6 +32,7 @@ type RoomAction =
   | 'ludo-takeover'
   | 'ludo-roll'
   | 'ludo-move'
+  | 'ludo-bot-step'
   | 'rematch-request'
   | 'rematch-accept'
   | 'switch-request'
@@ -50,6 +51,7 @@ const actionNames = new Set<RoomAction>([
   'ludo-takeover',
   'ludo-roll',
   'ludo-move',
+  'ludo-bot-step',
   'rematch-request',
   'rematch-accept',
   'switch-request',
@@ -369,6 +371,24 @@ Deno.serve(async (request: Request) => {
         p_match_id: matchId,
         p_player_id: playerId,
         p_action: ludoAction,
+        p_expected_version: expectedVersion,
+      };
+      break;
+    }
+    case 'ludo-bot-step': {
+      // One bot action (roll or move) for the seat that is up. The caller must be a seated human.
+      const matchId = stringValue(body, 'matchId') ?? '';
+      const expectedVersion = body.expectedVersion;
+      if (!isUuid(matchId)) {
+        return errorResponse('INVALID_MATCH', 'That game is not available.', 400);
+      }
+      if (!Number.isInteger(expectedVersion) || (expectedVersion as number) < 0) {
+        return errorResponse('INVALID_VERSION', 'The game state is invalid. Refresh the board.', 400);
+      }
+      rpcName = 'ludo_bot_step';
+      parameters = {
+        p_match_id: matchId,
+        p_player_id: playerId,
         p_expected_version: expectedVersion,
       };
       break;
