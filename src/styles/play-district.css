@@ -1160,6 +1160,18 @@
 
 @media (max-width: 480px) {
   .pd-home .pd-nav-profile .pd-name { display: none; }
+  /* Logo and avatar share the first line; the links take a full second line and wrap inside it. */
+  .pd-home .pd-nav { border-radius: 1.75rem; padding: 0.6rem 0.6rem 0.7rem 0.9rem; }
+  .pd-home .pd-nav-profile { order: 1; margin-left: auto; }
+  .pd-home .pd-nav-links {
+    order: 2;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow: visible;
+    gap: 0.1rem 0.25rem;
+  }
+  .pd-home .pd-nav-link { padding: 0.45rem 0.7rem; font-size: 0.85rem; }
   .pd-ttt-board { gap: 0.5rem; }
   .pd-mem-grid { gap: 0.4rem; }
   .pd-c4-frame, .pd-c4-drops { gap: 0.3rem; }

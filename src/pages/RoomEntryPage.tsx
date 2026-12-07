@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert } from '../components/Alert';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
@@ -6,7 +6,10 @@ import { Button } from '../components/Button';
 import { Input } from '../components/Input';
 import { GameLoading } from '../components/GameLoading';
 import { usePlayer } from '../features/player/usePlayer';
-import { createRoom, joinRoom, RoomOperationError } from '../features/rooms';
+import { createRoom, joinRoom, leaveRoom, loadMyActiveRoom, RoomOperationError, type Room } from '../features/rooms';
+import { MessageBell } from '../components/MessageBell';
+import { IncomingRoomInvites } from '../features/invites/IncomingRoomInvites';
+import { FriendInvitePanel } from '../components/FriendInvitePanel';
 import type { GameId } from '../features/rooms/types';
 import { gameTitle } from '../features/matches/gameMeta';
 import {
@@ -43,6 +46,40 @@ export function RoomEntryPage() {
     null,
   );
 
+
+  const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [leavingActive, setLeavingActive] = useState(false);
+  const [activeError, setActiveError] = useState<string | null>(null);
+  const playerId = player?.id ?? null;
+
+  useEffect(() => {
+    if (!playerId) return;
+    let active = true;
+    loadMyActiveRoom()
+      .then((room) => {
+        if (active) setActiveRoom(room && room.status !== 'COMPLETED' && room.status !== 'EXPIRED' ? room : null);
+      })
+      .catch(() => {
+        // Keep the current state; the page still works without the card.
+      });
+    return () => {
+      active = false;
+    };
+  }, [playerId]);
+
+  async function handleLeaveActive() {
+    if (!activeRoom) return;
+    setLeavingActive(true);
+    setActiveError(null);
+    try {
+      await leaveRoom(activeRoom.id);
+      setActiveRoom(null);
+    } catch (cause) {
+      setActiveError(cause instanceof Error ? cause.message : 'We could not leave the room. Please try again.');
+    } finally {
+      setLeavingActive(false);
+    }
+  }
   if (isLoading) {
     return (
       <main className="pd-game pd-game--multiplayer bp-page flex min-h-dvh items-center justify-center px-6">
@@ -58,12 +95,12 @@ export function RoomEntryPage() {
           <div className="flex justify-center">
             <BuddyPlayLogo />
           </div>
-          <h1 className="pd-setup-title mt-6">Choose your display name first</h1>
+          <h1 className="pd-setup-title mt-6">Log in first</h1>
           <p className="pd-setup-lede mx-auto mt-3">
-            We’ll use your temporary player for this room.
+            Rooms need an account, so you can see your friends and get back into games.
           </p>
-          <Button className="mt-6 w-full" onClick={() => navigate('/setup')}>
-            Set up my player
+          <Button className="mt-6 w-full" onClick={() => navigate('/login')}>
+            Log in
           </Button>
         </section>
       </main>
@@ -130,13 +167,55 @@ export function RoomEntryPage() {
   return (
     <main className="pd-game pd-game--multiplayer bp-page px-5 py-6 sm:px-8 sm:py-8">
       <div className="bp-enter mx-auto w-full max-w-md">
-        <Link to="/play" className="pd-back">
-          <span aria-hidden="true">←</span> All games
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link to="/play" className="pd-back">
+            <span aria-hidden="true">←</span> All games
+          </Link>
+          <MessageBell />
+        </div>
 
         <div className="mt-6 flex justify-center">
           <BuddyPlayLogo />
         </div>
+
+        <IncomingRoomInvites />
+
+        {activeRoom ? (
+          <section className="pd-panel mt-6 p-5 sm:p-6" aria-labelledby="active-room-title">
+            <h2 id="active-room-title" className="text-base font-bold text-[#16213a]">
+              Your active room
+            </h2>
+            <p className="mt-1 text-sm text-[#5b6478]">
+              {gameTitle(activeRoom.gameId)} · Code {activeRoom.code} · {activeRoom.status}
+            </p>
+            <p className="mt-1 text-xs text-[#5b6478]">
+              The room expires on its own once every player has left. It also expires after 30 minutes with no activity.
+            </p>
+            {activeError ? (
+              <div className="mt-3">
+                <Alert tone="error">{activeError}</Alert>
+              </div>
+            ) : null}
+            <div className="mt-4 flex gap-2">
+              <Button
+                className="flex-1"
+                onClick={() =>
+                  navigate(activeRoom.gameId === 'ludo' ? `/ludo/rooms/${activeRoom.id}` : `/rooms/${activeRoom.id}`)
+                }
+              >
+                Room kholein
+              </Button>
+              <Button
+                variant="secondary"
+                className="flex-1"
+                isLoading={leavingActive}
+                onClick={() => void handleLeaveActive()}
+              >
+                Leave room
+              </Button>
+            </div>
+          </section>
+        ) : null}
 
         <section
           className="pd-panel mt-6 p-6 sm:p-8"
@@ -151,6 +230,11 @@ export function RoomEntryPage() {
               Hi {player.displayName}! Create a private room or enter your
               buddy’s code.
             </p>
+            <div className="mt-4">
+              <Link to="/friends" className="pd-btn pd-btn-paper">
+                Open Friends to invite a buddy
+              </Link>
+            </div>
           </div>
 
           {error ? (
@@ -218,6 +302,8 @@ export function RoomEntryPage() {
             </Button>
           </form>
         </section>
+
+        <FriendInvitePanel gameId={roomGame} />
 
         <p className="pd-setup-note mt-5 text-center">
           Two players. One room. No spectators.

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { createLudoRoom } from '../features/ludo/ludoService';
+import { FriendInvitePanel } from '../components/FriendInvitePanel';
 import { joinRoom } from '../features/rooms/roomService';
 
 const CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
@@ -90,6 +91,10 @@ export function LudoHomePage() {
             Join room
           </Button>
         </section>
+
+        <div className="mt-5">
+          <FriendInvitePanel gameId="ludo" />
+        </div>
 
         <section className="pd-ludo-card mt-5" aria-labelledby="ludo-alone">
           <h2 id="ludo-alone">Play alone</h2>

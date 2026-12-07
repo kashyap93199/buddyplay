@@ -25,6 +25,7 @@ import {
   type LudoPayload,
 } from '../features/ludo/ludoService';
 import { usePlayer } from '../features/player/usePlayer';
+import { RoomChatPanel } from '../features/chat/RoomChatPanel';
 import { heartbeatRoom, leaveRoom, loadRoom, loadRoomMembers } from '../features/rooms/roomService';
 import type { Room, RoomMember } from '../features/rooms/types';
 
@@ -531,22 +532,25 @@ export function LudoRoomPage() {
   ) : null;
 
   return (
-    <LudoTable
-      header={header}
-      seats={seatCards}
-      board={
-        board ? (
-          <LudoBoard
-            players={drawnPlayers}
-            movable={movable}
-            movableColor={movable.length ? myColor : null}
-            onPickToken={busy ? undefined : handleMove}
-            activeColor={isLive ? board.turn : null}
-          />
-        ) : null
-      }
-      controls={controls}
-      overlay={overlay}
-    />
+    <>
+      <LudoTable
+        header={header}
+        seats={seatCards}
+        board={
+          board ? (
+            <LudoBoard
+              players={drawnPlayers}
+              movable={movable}
+              movableColor={movable.length ? myColor : null}
+              onPickToken={busy ? undefined : handleMove}
+              activeColor={isLive ? board.turn : null}
+            />
+          ) : null
+        }
+        controls={controls}
+        overlay={overlay}
+      />
+      {match && player && mySeat && !finished ? <RoomChatPanel matchId={match.matchId} meId={player.id} /> : null}
+    </>
   );
 }

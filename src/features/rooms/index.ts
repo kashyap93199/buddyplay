@@ -4,6 +4,7 @@ export {
   joinRoom,
   leaveRoom,
   loadRoom,
+  loadMyActiveRoom,
   loadRoomMembers,
   performRoomOperation,
   startRoom,

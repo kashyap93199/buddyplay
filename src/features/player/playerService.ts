@@ -1,312 +1,298 @@
-import { getSupabaseClient } from '../../services/supabase/client';
-import { getAnonymousCaptchaToken } from './captcha';
+import {
+  getSupabaseAnonKey,
+  getSupabaseClient,
+  getSupabaseUrl,
+} from '../../services/supabase/client';
+import { getCaptchaToken } from './captcha';
+import { compressAvatar } from './avatar';
 import { toPlayer, type Player, type PlayerRow } from './types';
-import { validateDisplayName } from './validation';
+import {
+  validateDisplayName,
+  validateEmail,
+  validatePassword,
+  validateSecurityAnswer,
+  validateSecurityQuestionId,
+  validateUsername,
+} from './validation';
 
-const playerColumns = 'id, display_name, created_at, last_seen_at';
-const invalidSessionCodes = new Set([
-  'bad_jwt',
-  'invalid_jwt',
-  'refresh_token_not_found',
-  'session_not_found',
-  'user_not_found',
-]);
+const playerColumns = 'id, username, display_name, avatar_path, read_receipts, created_at, last_seen_at';
 
-type ErrorDetails = {
-  name?: string;
-  code?: string;
-  status?: number;
-  message?: string;
-  details?: string;
-  hint?: string;
+export type SignUpInput = {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  securityQuestionId: number;
+  securityAnswer: string;
 };
 
-function getErrorDetails(error: unknown): ErrorDetails {
-  if (!error || typeof error !== 'object') {
-    return { message: String(error) };
-  }
+type FunctionResult<T> = { status: number; data: T & { error?: string } };
 
-  const candidate = error as ErrorDetails;
-  return {
-    name: candidate.name,
-    code: candidate.code,
-    status: candidate.status,
-    message: candidate.message,
-    details: candidate.details,
-    hint: candidate.hint,
-  };
-}
-
-function logIdentityFailure(
-  operation: string,
-  error: unknown,
-  state: { hasSession?: boolean; hasUserId?: boolean; recovered?: boolean },
-): void {
-  if (import.meta.env.DEV) {
-    // Never include tokens, session objects, credentials, or display names.
-    console.error('[BuddyPlay identity]', {
-      operation,
-      ...state,
-      error: getErrorDetails(error),
-    });
-  }
-}
-
-function isInvalidSessionError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const candidate = error as ErrorDetails;
-  return (
-    (candidate.code !== undefined && invalidSessionCodes.has(candidate.code)) ||
-    candidate.name === 'AuthSessionMissingError'
-  );
-}
-
-function isMissingAuthUserForeignKey(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const candidate = error as ErrorDetails;
-  return (
-    candidate.code === '23503' &&
-    `${candidate.message ?? ''} ${candidate.details ?? ''}`.includes('users')
-  );
-}
-
-function requireValidName(displayName: string): string {
-  const validation = validateDisplayName(displayName);
-  if (!validation.valid) {
-    throw new Error(validation.error);
-  }
-  return validation.value;
-}
-
-async function clearInvalidLocalSession(operation: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  const { error } = await supabase.auth.signOut({ scope: 'local' });
-
-  if (error && !isInvalidSessionError(error)) {
-    logIdentityFailure(`${operation}: clear invalid local session`, error, {
-      hasSession: true,
-      hasUserId: false,
-    });
-  }
-}
-
-async function startAnonymousSession(operation: string): Promise<string> {
-  const supabase = getSupabaseClient();
-  const captchaToken = await getAnonymousCaptchaToken();
-  const { data, error } = await supabase.auth.signInAnonymously(
-    captchaToken ? { options: { captchaToken } } : undefined,
-  );
-
-  if (error || !data.user?.id) {
-    logIdentityFailure(`${operation}: anonymous sign-in`, error, {
-      hasSession: Boolean(data.session),
-      hasUserId: Boolean(data.user?.id),
-    });
-    throw new Error(
-      'Online play is not ready yet. Please try again in a moment.',
-    );
-  }
-
-  return data.user.id;
-}
-
-async function getValidatedSessionUserId(
-  operation: string,
-): Promise<string | null> {
-  const supabase = getSupabaseClient();
-  const { data: sessionData, error: sessionError } =
-    await supabase.auth.getSession();
-
-  if (sessionError) {
-    if (isInvalidSessionError(sessionError)) {
-      logIdentityFailure(`${operation}: reject stored session`, sessionError, {
-        hasSession: true,
-        hasUserId: false,
-        recovered: true,
-      });
-      await clearInvalidLocalSession(operation);
-      return null;
-    }
-
-    logIdentityFailure(`${operation}: read session`, sessionError, {
-      hasSession: false,
-      hasUserId: false,
-    });
-    throw new Error('We could not restore your temporary player.');
-  }
-
-  const session = sessionData.session;
-  if (!session?.user.id) return null;
-
-  const { data, error } = await supabase.auth.getUser();
-  if (!error && data.user?.id) return data.user.id;
-
-  if (isInvalidSessionError(error)) {
-    logIdentityFailure(`${operation}: validate stored user`, error, {
-      hasSession: true,
-      hasUserId: true,
-      recovered: true,
-    });
-    await clearInvalidLocalSession(operation);
-    return null;
-  }
-
-  logIdentityFailure(`${operation}: validate stored user`, error, {
-    hasSession: true,
-    hasUserId: true,
+// Calls one of our edge functions. Errors come back as { error: code } with an HTTP status.
+async function callFunction<T>(
+  name: string,
+  body: Record<string, unknown>,
+  accessToken?: string,
+): Promise<FunctionResult<T>> {
+  const response = await fetch(`${getSupabaseUrl()}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: getSupabaseAnonKey(),
+      Authorization: `Bearer ${accessToken ?? getSupabaseAnonKey()}`,
+    },
+    body: JSON.stringify(body),
   });
-  throw new Error(
-    'We could not verify your temporary player. Please try again.',
-  );
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  return { status: response.status, data };
 }
 
-async function ensureAnonymousUserId(operation: string): Promise<string> {
-  const existingUserId = await getValidatedSessionUserId(operation);
-  if (existingUserId) return existingUserId;
-
-  return startAnonymousSession(operation);
+function signUpErrorMessage(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('already registered') || lower.includes('already exists')) {
+    return 'An account with this email already exists. Log in.';
+  }
+  if (lower.includes('captcha')) {
+    return 'Security check failed. Refresh the page and try again.';
+  }
+  if (lower.includes('rate limit') || lower.includes('too many')) {
+    return 'Too many attempts. Please try again later.';
+  }
+  return 'Could not create your account. Please try again.';
 }
 
-async function writePlayerDisplayName(
-  userId: string,
-  validName: string,
-): Promise<Player> {
+function profileErrorMessage(code: string | undefined): string {
+  switch (code) {
+    case 'username_taken':
+      return 'This username is taken. Choose another one.';
+    case 'invalid_username':
+      return 'Username is not in a valid format.';
+    case 'invalid_display_name':
+      return 'Display name is not valid.';
+    case 'invalid_question':
+      return 'Security question is not valid.';
+    case 'invalid_answer':
+      return 'Security answer is not valid.';
+    case 'not_signed_in':
+      return 'Your session has expired. Please log in again.';
+    default:
+      return 'Profile could not be saved. Please try again.';
+  }
+}
+
+async function loadProfileRow(userId: string): Promise<PlayerRow | null> {
   const supabase = getSupabaseClient();
-  const { data: existingPlayer, error: lookupError } = await supabase
+  const { data, error } = await supabase
     .from('players')
     .select(playerColumns)
     .eq('id', userId)
     .maybeSingle<PlayerRow>();
-
-  if (lookupError) {
-    throw lookupError;
-  }
-
-  const { data, error } = existingPlayer
-    ? await supabase
-        .from('players')
-        .update({ display_name: validName })
-        .eq('id', userId)
-        .select(playerColumns)
-        .single<PlayerRow>()
-    : await supabase
-        .from('players')
-        .insert({ id: userId, display_name: validName })
-        .select(playerColumns)
-        .single<PlayerRow>();
-
-  if (error || !data) {
-    throw error ?? new Error('Player write returned no row.');
-  }
-
-  return toPlayer(data);
+  if (error) throw new Error('Profile could not be loaded. Please try again later.');
+  return data;
 }
 
 export async function loadCurrentPlayer(): Promise<Player | null> {
   const supabase = getSupabaseClient();
-  const userId = await getValidatedSessionUserId('restore player');
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) {
+    await supabase.auth.signOut({ scope: 'local' });
+    return null;
+  }
+  const userId = sessionData.session?.user.id;
   if (!userId) return null;
 
-  const { data, error } = await supabase
-    .from('players')
-    .select(playerColumns)
-    .eq('id', userId)
-    .maybeSingle<PlayerRow>();
-
-  if (error) {
-    logIdentityFailure('restore player: read player row', error, {
-      hasSession: true,
-      hasUserId: true,
-    });
-    throw new Error('We could not load your player details.');
-  }
-
-  return data ? toPlayer(data) : null;
+  const row = await loadProfileRow(userId);
+  return row ? toPlayer(row) : null;
 }
 
-let guestInitialization: Promise<Player> | null = null;
+// Email signup, then the profile (username, display name, hashed security answer) is saved
+// by the complete-signup function. If a previous attempt left a session without a profile,
+// the same email is not created again; only the profile step runs.
+export async function signUpAccount(input: SignUpInput): Promise<Player> {
+  const username = validateUsername(input.username);
+  if (!username.valid) throw new Error(username.error);
+  const displayName = validateDisplayName(input.displayName);
+  if (!displayName.valid) throw new Error(displayName.error);
+  const email = validateEmail(input.email);
+  if (!email.valid) throw new Error(email.error);
+  const password = validatePassword(input.password);
+  if (!password.valid) throw new Error(password.error);
+  const question = validateSecurityQuestionId(input.securityQuestionId);
+  if (!question.valid) throw new Error(question.error);
+  const answer = validateSecurityAnswer(input.securityAnswer);
+  if (!answer.valid) throw new Error(answer.error);
 
-export function createTemporaryPlayer(displayName: string): Promise<Player> {
-  if (guestInitialization) return guestInitialization;
-
-  // Re-read the persisted session inside the lock: another tab may have
-  // initialized it while this tab was waiting. The SDK's own Auth locks
-  // do not cover the complete check, signup and profile-write sequence.
-  const initialize = () => initializeTemporaryPlayer(displayName);
-  const pending = typeof navigator !== 'undefined' && navigator.locks?.request
-    ? navigator.locks.request('buddyplay-guest-initialization', initialize)
-    : initialize();
-  guestInitialization = pending.finally(() => {
-    guestInitialization = null;
-  });
-  return guestInitialization;
-}
-
-async function initializeTemporaryPlayer(
-  displayName: string,
-): Promise<Player> {
-  const validName = requireValidName(displayName);
-  let userId = await ensureAnonymousUserId('save display name');
-
-  try {
-    return await writePlayerDisplayName(userId, validName);
-  } catch (error) {
-    if (!isMissingAuthUserForeignKey(error)) {
-      logIdentityFailure('save display name: write player row', error, {
-        hasSession: true,
-        hasUserId: true,
-      });
-      throw new Error('We could not save your display name. Please try again.');
-    }
-
-    // The Auth user can disappear between validation and insert. Clear the
-    // orphaned session and retry exactly once with a new anonymous identity.
-    logIdentityFailure('save display name: orphaned auth user', error, {
-      hasSession: true,
-      hasUserId: true,
-      recovered: true,
-    });
-    await clearInvalidLocalSession('save display name');
-    userId = await startAnonymousSession('save display name retry');
-
-    try {
-      return await writePlayerDisplayName(userId, validName);
-    } catch (retryError) {
-      logIdentityFailure('save display name: retry player row', retryError, {
-        hasSession: true,
-        hasUserId: true,
-      });
-      throw new Error('We could not save your display name. Please try again.');
-    }
-  }
-}
-
-export async function updatePlayerDisplayName(
-  displayName: string,
-): Promise<Player> {
-  const validName = requireValidName(displayName);
-  const userId = await getValidatedSessionUserId('update display name');
-  if (!userId) throw new Error('Your guest session ended. Please reopen player setup.');
   const supabase = getSupabaseClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  let accessToken = sessionData.session?.access_token;
+
+  if (!accessToken) {
+    const { data: available, error: availableError } = await supabase.rpc('username_available', {
+      p_username: username.value,
+    });
+    if (availableError) throw new Error('Could not check the username. Please try again.');
+    if (available === false) throw new Error('This username is taken. Choose another one.');
+
+    const captchaToken = await getCaptchaToken();
+    const { data, error } = await supabase.auth.signUp({
+      email: email.value,
+      password: password.value,
+      options: { captchaToken },
+    });
+    if (error) throw new Error(signUpErrorMessage(error.message));
+    if (!data.session) throw new Error('Your account was created, but login failed. Log in from the login page.');
+    accessToken = data.session.access_token;
+  }
+
+  const result = await callFunction<{ ok?: boolean }>(
+    'complete-signup',
+    {
+      username: username.value,
+      displayName: displayName.value,
+      questionId: question.value,
+      answer: answer.value,
+    },
+    accessToken,
+  );
+  if (result.status !== 200) {
+    throw new Error(profileErrorMessage(result.data.error));
+  }
+
+  const player = await loadCurrentPlayer();
+  if (!player) throw new Error('Profile saved, but the login could not be refreshed. Refresh the page.');
+  return player;
+}
+
+export async function logInAccount(username: string, password: string): Promise<Player> {
+  const normalized = username.trim().toLowerCase();
+  if (!normalized || !password) throw new Error('Enter your username and password.');
+
+  const captchaToken = await getCaptchaToken();
+  const result = await callFunction<{ session?: Record<string, unknown> }>('auth-login', {
+    username: normalized,
+    password,
+    captchaToken,
+  });
+
+  if (result.status === 429) {
+    throw new Error('Too many attempts. Please try again later.');
+  }
+  if (result.status !== 200 || !result.data.session) {
+    throw new Error('Username or password is incorrect.');
+  }
+
+  const session = result.data.session as {
+    access_token: string;
+    refresh_token: string;
+  };
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.auth.setSession({
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  });
+  if (error) throw new Error('Could not save your login. Please try again.');
+
+  const player = await loadCurrentPlayer();
+  if (!player) throw new Error("This account's profile is incomplete. Please create a new account.");
+  return player;
+}
+
+export async function signOutAccount(): Promise<void> {
+  const { error } = await getSupabaseClient().auth.signOut();
+  if (error) throw new Error('Could not log out. Please try again.');
+}
+
+// Reset: the user picks the same question they picked at signup, types the answer, and sets a new password.
+export async function resetPasswordWithAnswer(input: {
+  username: string;
+  questionId: number;
+  answer: string;
+  newPassword: string;
+}): Promise<void> {
+  const username = validateUsername(input.username);
+  if (!username.valid) throw new Error(username.error);
+  const question = validateSecurityQuestionId(input.questionId);
+  if (!question.valid) throw new Error(question.error);
+  const answer = validateSecurityAnswer(input.answer);
+  if (!answer.valid) throw new Error(answer.error);
+  const password = validatePassword(input.newPassword);
+  if (!password.valid) throw new Error(password.error);
+
+  const result = await callFunction<{ ok?: boolean }>('auth-reset', {
+    action: 'reset',
+    username: username.value,
+    questionId: question.value,
+    answer: answer.value,
+    newPassword: password.value,
+  });
+
+  if (result.status === 429) {
+    throw new Error('Too many failed attempts. Try again in 15 minutes.');
+  }
+  // Same message for a wrong question and a wrong answer, so the account cannot be probed.
+  if (result.status === 401) throw new Error('Security question or answer is incorrect.');
+  if (result.status !== 200) throw new Error('Password reset failed. Please try again.');
+}
+
+export async function updatePlayerDisplayName(displayName: string): Promise<Player> {
+  const validation = validateDisplayName(displayName);
+  if (!validation.valid) throw new Error(validation.error);
+
+  const supabase = getSupabaseClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error('Please log in first.');
 
   const { data, error } = await supabase
     .from('players')
-    .update({ display_name: validName })
+    .update({ display_name: validation.value })
     .eq('id', userId)
     .select(playerColumns)
     .single<PlayerRow>();
+  if (error || !data) throw new Error('Could not save display name. Please try again.');
 
-  if (error || !data) {
-    logIdentityFailure('update display name: write player row', error, {
-      hasSession: true,
-      hasUserId: Boolean(userId),
-    });
-    throw new Error('We could not update your display name. Please try again.');
-  }
-
-  return toPlayer(data);
+  const player = toPlayer(data);
+  if (!player) throw new Error('Profile is incomplete.');
+  return player;
 }
 
-// Room and lobby activity will use this heartbeat in a later approved increment.
+export async function uploadAvatar(file: File): Promise<Player> {
+  const blob = await compressAvatar(file);
+
+  const supabase = getSupabaseClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error('Please log in first.');
+
+  const path = `${userId}/avatar.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from('avatars')
+    .upload(path, blob, { upsert: true, contentType: 'image/jpeg', cacheControl: '300' });
+  if (uploadError) throw new Error('Photo upload failed. Please try again.');
+
+  // Saved through an owner-checked RPC (clients have no direct write access to avatar_path).
+  const { error: saveError } = await supabase.rpc('set_avatar_path', { p_path: path });
+  if (saveError) throw new Error('Could not save photo. Please try again.');
+
+  const { data, error } = await supabase
+    .from('players')
+    .select(playerColumns)
+    .eq('id', userId)
+    .single<PlayerRow>();
+  if (error || !data) throw new Error('Could not save photo. Please try again.');
+
+  const player = toPlayer(data);
+  if (!player) throw new Error('Profile is incomplete.');
+  // The file path stays the same (one file per user, so storage does not grow).
+  // A version query makes the browser show the new photo right away.
+  return { ...player, avatarUrl: player.avatarUrl ? `${player.avatarUrl}?v=${Date.now()}` : null };
+}
+
+export async function setReadReceipts(enabled: boolean): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('set_read_receipts', { p_enabled: enabled });
+  if (error) throw new Error('Could not save setting. Please try again.');
+}
+
+export async function touchPresence(): Promise<void> {
+  await getSupabaseClient().rpc('touch_presence');
+}

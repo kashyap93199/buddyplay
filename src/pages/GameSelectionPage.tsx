@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
+import { MessageBell } from '../components/MessageBell';
 import { usePlayer } from '../features/player/usePlayer';
 
 type GameCatalogEntry = {
@@ -129,8 +130,8 @@ function GameCard({ game }: { game: GameCatalogEntry }) {
 
 const steps = [
   { title: 'Choose a game', text: 'Pick from the district. Each game plays solo or with a buddy.', art: '/art/step-choose.webp' },
-  { title: 'Invite a buddy', text: 'Share your room code. No account needed to join.', art: '/art/step-invite.webp' },
-  { title: 'Play and win', text: 'Take turns, race the clock, and see who ranks first.', art: null },
+  { title: 'Invite a buddy', text: 'Share your room code. Your buddy needs an account to join.', art: '/art/step-invite.webp' },
+  { title: 'Play and win', text: 'Take turns, race the clock, and see who ranks first.', art: '/art/step-play.webp' },
 ];
 
 export function GameSelectionPage() {
@@ -146,15 +147,13 @@ export function GameSelectionPage() {
             <a className="pd-nav-link" href="#games">Games</a>
             <a className="pd-nav-link" href="#how-it-works">How it works</a>
             <a className="pd-nav-link" href="#coming-soon">Coming soon</a>
+            <Link className="pd-nav-link" to="/friends">Friends</Link>
           </div>
           <div className="pd-nav-profile">
-            <span className="pd-name hidden text-right sm:block">
-              <span className="block max-w-40 truncate text-sm font-bold">{displayName}</span>
-              <span className="block text-xs opacity-70">Ready to play</span>
-            </span>
-            <span aria-hidden="true" className="pd-avatar">
+            <MessageBell />
+            <Link to="/profile" className="pd-avatar" aria-label="Profile">
               {Array.from(displayName)[0]?.toUpperCase() ?? 'B'}
-            </span>
+            </Link>
           </div>
         </nav>
 
@@ -171,13 +170,18 @@ export function GameSelectionPage() {
             <p className="pd-lede">
               {player
                 ? `Good to see you, ${player.displayName}. Jump into a quick round or invite a friend.`
-                : 'Jump into a quick round or invite a friend. No account needed.'}
+                : 'Jump into a quick round or invite a friend. Log in to play with buddies.'}
             </p>
             <div className="pd-hero-actions">
               <a href="#games" className="pd-btn pd-btn-tangerine">
                 Start playing <span aria-hidden="true">→</span>
               </a>
               <a href="#how-it-works" className="pd-btn pd-btn-paper">How it works</a>
+              {player ? (
+                <Link to="/friends" className="pd-btn pd-btn-paper">
+                  Friends
+                </Link>
+              ) : null}
             </div>
           </div>
           <div className="pd-hero-art">

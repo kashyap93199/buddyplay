@@ -49,7 +49,7 @@ export type RoomResponse = {
 
 export type RoomErrorCode =
   | 'NOT_AUTHENTICATED'
-  | 'TEMPORARY_PLAYER_REQUIRED'
+  | 'ACCOUNT_REQUIRED'
   | 'INVALID_REQUEST'
   | 'INVALID_ACTION'
   | 'INVALID_GAME'

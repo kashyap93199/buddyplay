@@ -34,7 +34,7 @@ export class RouteErrorBoundary extends Component<Props, State> {
           >
             Try again
           </button>
-          <Link to="/setup" className="rounded-full border px-5 py-2 font-medium">
+          <Link to="/login" className="rounded-full border px-5 py-2 font-medium">
             Back to start
           </Link>
         </div>

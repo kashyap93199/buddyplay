@@ -4,6 +4,7 @@ import { Alert } from '../components/Alert';
 import { BuddyPlayLogo } from '../components/BuddyPlayLogo';
 import { Button } from '../components/Button';
 import { GameLoading } from '../components/GameLoading';
+import { RoomInvitePanel } from '../components/RoomInvitePanel';
 import {
   ConnectionPill,
   InitialsAvatar,
@@ -199,6 +200,13 @@ function LobbyContent() {
           </div>
         ) : null}
 
+        <RoomInvitePanel
+          roomId={room.id}
+          memberIds={members.map((member) => member.playerId)}
+          roomOpen={room.status === 'CREATED' || room.status === 'WAITING' || room.status === 'READY'}
+          isFull={members.length >= room.capacity}
+        />
+
         <section
           className="bp-panel mt-5 rounded-3xl p-5 sm:p-6"
           aria-labelledby="players-heading"
@@ -365,7 +373,7 @@ export function RoomLobbyPage() {
   }
 
   if (!player) {
-    return <Navigate to="/setup" replace state={{ from: '/rooms' }} />;
+    return <Navigate to="/login" replace state={{ from: '/rooms' }} />;
   }
 
   if (!roomId) {

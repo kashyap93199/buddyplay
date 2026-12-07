@@ -4,7 +4,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers':
     'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Origin': '*',
   'Content-Type': 'application/json',
 };
 
@@ -145,7 +144,37 @@ function actionErrorStatus(code: string): number {
   }
 }
 
-Deno.serve(async (request: Request) => {
+// Browser origins allowed to call this function. Requests without an Origin header
+// (server-to-server, curl) are not affected by CORS.
+const ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+  /^https:\/\/\d+-[a-z0-9]+\.e2b\.app$/,
+];
+// Production site origin, set as the APP_ORIGIN secret before going live.
+const APP_ORIGIN = Deno.env.get('APP_ORIGIN')?.trim() || null;
+
+function withCors(req: Request, res: Response): Response {
+  const headers = new Headers(res.headers);
+  const origin = req.headers.get('origin');
+  headers.set('Vary', 'Origin');
+  headers.set('Access-Control-Allow-Headers', 'authorization, x-client-info, apikey, content-type');
+  headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  const allowedOrigin =
+    origin !== null &&
+    ((APP_ORIGIN !== null && origin === APP_ORIGIN) ||
+      ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin)))
+      ? origin
+      : null;
+  if (allowedOrigin !== null) headers.set('Access-Control-Allow-Origin', allowedOrigin);
+  else headers.delete('Access-Control-Allow-Origin');
+  return new Response(res.body, { status: res.status, headers });
+}
+
+const serve = (handler: (req: Request) => Promise<Response>) =>
+  Deno.serve(async (req: Request) => withCors(req, await handler(req)));
+
+serve(async (request: Request) => {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
@@ -169,7 +198,7 @@ Deno.serve(async (request: Request) => {
   if (!authorization?.startsWith('Bearer ')) {
     return errorResponse(
       'NOT_AUTHENTICATED',
-      'Your temporary player is not available. Start again.',
+      'Log in and try again.',
       401,
     );
   }
@@ -178,7 +207,7 @@ Deno.serve(async (request: Request) => {
   if (!accessToken) {
     return errorResponse(
       'NOT_AUTHENTICATED',
-      'Your temporary player is not available. Start again.',
+      'Log in and try again.',
       401,
     );
   }
@@ -197,15 +226,16 @@ Deno.serve(async (request: Request) => {
   if (authError || !authData.user) {
     return errorResponse(
       'NOT_AUTHENTICATED',
-      'Your temporary player is not available. Start again.',
+      'Log in and try again.',
       401,
     );
   }
 
-  if (authData.user.is_anonymous !== true) {
+  // Accounts only: guest (anonymous) sessions cannot create or join rooms.
+  if (authData.user.is_anonymous === true) {
     return errorResponse(
-      'TEMPORARY_PLAYER_REQUIRED',
-      'Use your BuddyPlay temporary player to join a room.',
+      'ACCOUNT_REQUIRED',
+      'Log in with an account to use rooms.',
       403,
     );
   }
@@ -490,7 +520,7 @@ Deno.serve(async (request: Request) => {
     const messages: Record<string, string> = {
       INVALID_CODE: 'Enter a valid 6-character room code.',
       INVALID_GAME: 'That game is not available.',
-      PLAYER_NOT_FOUND: 'Your temporary player is not available. Start again.',
+      PLAYER_NOT_FOUND: 'Log in and try again.',
       ROOM_NOT_FOUND: 'We could not find that room. Check the code and try again.',
       ROOM_EXPIRED: 'This room has expired. Ask your buddy for a new code.',
       ROOM_FULL: 'This room is full.',

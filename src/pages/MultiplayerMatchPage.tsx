@@ -459,7 +459,7 @@ export function MultiplayerMatchPage() {
   }
 
   if (!player) {
-    return <Navigate to="/setup" replace state={{ from: '/rooms' }} />;
+    return <Navigate to="/login" replace state={{ from: '/rooms' }} />;
   }
 
   if (!roomId) {

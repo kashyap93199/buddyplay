@@ -1,4 +1,4 @@
-// Cloudflare Turnstile token for anonymous sign-in.
+// Cloudflare Turnstile token for sign-up, login and reset.
 //
 // When VITE_TURNSTILE_SITE_KEY is not set, this returns undefined and sign-in
 // behaves exactly as before. Supabase only requires the token once CAPTCHA is
@@ -64,11 +64,11 @@ function loadTurnstile(): Promise<TurnstileApi> {
 }
 
 /**
- * Returns a one-time Turnstile token for an anonymous sign-in, or undefined
+ * Returns a one-time Turnstile token for an auth request, or undefined
  * when no site key is configured. Throws a user-safe error when the check
  * cannot complete.
  */
-export async function getAnonymousCaptchaToken(): Promise<string | undefined> {
+export async function getCaptchaToken(): Promise<string | undefined> {
   const sitekey = getSiteKey();
   if (!sitekey) return undefined;
 

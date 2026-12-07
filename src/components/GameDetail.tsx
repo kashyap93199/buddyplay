@@ -72,6 +72,22 @@ export function GameDetail({ gameId, art, kicker, title, intro, rules, modes }: 
             </Link>
           ))}
         </section>
+
+        <Link
+          to={gameId === 'ludo' ? '/play/ludo' : `/rooms?game=${gameId}`}
+          className="pd-mode pd-mode--mint mt-5"
+        >
+          <span className="pd-mode-glyph" aria-hidden="true">
+            ✉
+          </span>
+          <span className="pd-mode-body">
+            <span className="pd-mode-title">Invite a buddy</span>
+            <span className="pd-mode-desc">Choose an online friend. A new room for this game will be created and the invite will be sent to them.</span>
+          </span>
+          <span className="pd-mode-arrow" aria-hidden="true">
+            →
+          </span>
+        </Link>
       </div>
     </main>
   );

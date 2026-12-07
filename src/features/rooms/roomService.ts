@@ -175,3 +175,12 @@ export function startRoom(roomId: string): Promise<RoomResponse> {
 export function heartbeatRoom(roomId: string): Promise<RoomResponse> {
   return performRoomOperation({ action: 'heartbeat', roomId });
 }
+
+// The signed-in player's room that is still open (not completed or expired), or null.
+export async function loadMyActiveRoom(): Promise<Room | null> {
+  const { data, error } = await getSupabaseClient().rpc('my_active_room');
+  if (error) {
+    throw new Error('Active room could not be loaded.');
+  }
+  return (data ?? null) as Room | null;
+}

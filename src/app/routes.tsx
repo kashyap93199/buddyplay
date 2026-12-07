@@ -11,7 +11,12 @@ import { GameLoading } from '../components/GameLoading';
 import { RouteErrorBoundary } from '../components/RouteErrorBoundary';
 import { usePlayer } from '../features/player/usePlayer';
 import { NotFoundPage } from '../pages/NotFoundPage';
-import { PlayerSetupPage } from '../pages/PlayerSetupPage';
+import { FriendsPage } from '../pages/FriendsPage';
+import { DirectChatPage } from '../pages/DirectChatPage';
+import { LoginPage } from '../pages/LoginPage';
+import { ProfilePage } from '../pages/ProfilePage';
+import { ResetPasswordPage } from '../pages/ResetPasswordPage';
+import { SignupPage } from '../pages/SignupPage';
 
 const GameSelectionPage = lazy(() =>
   import('../pages/GameSelectionPage').then((module) => ({
@@ -133,7 +138,7 @@ function RequirePlayer() {
   if (!player) {
     return (
       <Navigate
-        to="/setup"
+        to="/login"
         replace
         state={{ from: location.pathname }}
       />
@@ -146,9 +151,16 @@ function RequirePlayer() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/setup" replace />} />
-      <Route path="/setup" element={<PlayerSetupPage />} />
+      <Route path="/" element={<Navigate to="/play" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
+      <Route path="/reset" element={<ResetPasswordPage />} />
+      {/* Old setup links go to signup. */}
+      <Route path="/setup" element={<Navigate to="/signup" replace />} />
       <Route element={<RequirePlayer />}>
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/friends" element={<FriendsPage />} />
+        <Route path="/friends/:friendId/chat" element={<DirectChatPage />} />
         <Route
           path="/play"
           element={
